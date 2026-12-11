@@ -17,17 +17,17 @@
 
 namespace Gedim
 {
-  namespace Algorithms
-  {
-    namespace Minimization
-    {
-      MinimizationResult brent_segment_minimization(const std::function<double(double)>& f,
-                                 const double& a,
-                                 const double& b,
-                                 const double& tol,
-                                 const unsigned int max_iter);
-    } // namespace Minimization
-  } // namespace Algorithms
+namespace Algorithms
+{
+namespace Minimization
+{
+MinimizationResult brent_segment_minimization(const std::function<double(double)> &f,
+                                              const double &a,
+                                              const double &b,
+                                              const double &tol,
+                                              const unsigned int max_iter);
+} // namespace Minimization
+} // namespace Algorithms
 } // namespace Gedim
 
 #endif // __Brent_Segment_Minimization_H

@@ -16,19 +16,19 @@
 
 namespace Gedim
 {
-  namespace Algorithms
-  {
-    namespace Minimization
-    {
-      struct MinimizationResult final
-      {
-          std::vector<double> min;
-          double f_min;
-          unsigned int iterations;
-          bool converged;
-      };
-    } // namespace Minimization
-  } // namespace Algorithms
+namespace Algorithms
+{
+namespace Minimization
+{
+struct MinimizationResult final
+{
+    std::vector<double> min;
+    double f_min;
+    unsigned int iterations;
+    bool converged;
+};
+} // namespace Minimization
+} // namespace Algorithms
 } // namespace Gedim
 
 #endif // __Minimization_Result_H

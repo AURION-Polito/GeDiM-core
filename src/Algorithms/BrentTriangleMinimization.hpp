@@ -17,18 +17,18 @@
 
 namespace Gedim
 {
-  namespace Algorithms
-  {
-    namespace Minimization
-    {
-      MinimizationResult brent_triangle_minimization(const std::function<double(double, double)>& f,
-                                 const std::array<double, 2>& a,
-                                 const std::array<double, 2>& b,
-                                 const std::array<double, 2>& c,
-                                 const double& tol,
-                                 const unsigned int max_iter);
-    } // namespace Minimization
-  } // namespace Algorithms
+namespace Algorithms
+{
+namespace Minimization
+{
+MinimizationResult brent_triangle_minimization(const std::function<double(double, double)> &f,
+                                               const std::array<double, 2> &a,
+                                               const std::array<double, 2> &b,
+                                               const std::array<double, 2> &c,
+                                               const double &tol,
+                                               const unsigned int max_iter);
+} // namespace Minimization
+} // namespace Algorithms
 } // namespace Gedim
 
 #endif // __Brent_Triangle_Minimization_H
