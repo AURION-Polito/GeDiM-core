@@ -347,6 +347,13 @@ Gedim::Algorithms::FastMarchingMethod::FastMarchingMethodConfig create_configura
         restriction.reachable_zone = {0.0, 1.0};
     }
 
+    result.cell2Ds_restriction.resize(mesh_graph.mesh_triangles.size());
+    for (unsigned int t = 0; t < mesh_graph.mesh_triangles.size(); ++t)
+    {
+        auto &restriction = result.cell2Ds_restriction.at(t);
+        restriction.type = face_restriction_types::Free;
+    }
+
     std::list<unsigned int> final_sources;
     for (const auto source_index : sources_index)
     {
@@ -441,6 +448,29 @@ Gedim::Algorithms::FastMarchingMethod::FastMarchingMethodConfig create_configura
                 restriction_e.type = edge_restriction_types::Constrained;
                 continue;
             }
+        }
+
+        for (const auto &mesh_triangle : mesh_graph.mesh_triangles)
+        {
+            auto &restriction_t = result.cell2Ds_restriction.at(mesh_triangle.second);
+
+            bool constrained = false;
+            bool unreachable = true;
+            for (unsigned int v = 0; v < 3; ++v)
+            {
+              const auto t_v = mesh_triangle.first.at(v);
+              const auto &initial_condition_t_v = result.cell0Ds_initial_condition.at(t_v);
+
+              if (initial_condition_t_v.type != vertex_initialization_types::Unreachable)
+                unreachable = false;
+              else
+                constrained = true;
+            }
+
+            if (unreachable)
+              restriction_t.type = face_restriction_types::Unreachable;
+            else if (constrained)
+              restriction_t.type = face_restriction_types::Constrained;
         }
     }
 
