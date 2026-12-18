@@ -580,6 +580,106 @@ struct MeshUtilities
         std::vector<std::vector<unsigned int>> original_cell3Ds_to_new_cell3Ds;
     };
 
+    struct MeshCell2DsTrianglesData final
+    {
+        enum struct TrianglesTypes
+        {
+            ByFirstVertex = 0,
+            ByBarycenter = 1
+        };
+
+        struct TriangleData
+        {
+            struct Vertex
+            {
+                unsigned int original_vertex_index;
+                unsigned int additional_vertex_index;
+            };
+
+            std::array<Gedim::MeshUtilities::MeshCell2DsTrianglesData::TriangleData::Vertex, 3> vertices;
+        };
+
+        struct AdditionalPointData
+        {
+            Eigen::Vector3d coordinate;
+        };
+
+        std::vector<std::vector<Gedim::MeshUtilities::MeshCell2DsTrianglesData::TriangleData>> cell2Ds_triangles;
+        std::vector<std::vector<Gedim::MeshUtilities::MeshCell2DsTrianglesData::AdditionalPointData>> cell2Ds_additional_points;
+    };
+
+    struct MeshCell3DsTetrahedraData final
+    {
+        enum struct TetrahedraTypes
+        {
+            ByBarycenter = 1
+        };
+
+        struct TetrahedronData
+        {
+            struct Vertex
+            {
+                unsigned int original_vertex_index;
+                unsigned int additional_vertex_index;
+            };
+
+            std::array<Gedim::MeshUtilities::MeshCell3DsTetrahedraData::TetrahedronData::Vertex, 4> vertices;
+        };
+
+        struct AdditionalPointData
+        {
+            Eigen::Vector3d coordinate;
+            unsigned int face_index;
+            unsigned int face_additional_point_index;
+        };
+
+        std::vector<std::vector<Gedim::MeshUtilities::MeshCell3DsTetrahedraData::TetrahedronData>> cell3Ds_tetrahedra;
+        std::vector<std::vector<Gedim::MeshUtilities::MeshCell3DsTetrahedraData::AdditionalPointData>> cell3Ds_additional_points;
+    };
+
+    struct ExtractTetrahedralMeshData final
+    {
+        struct VertexData
+        {
+            Eigen::Vector3d coordinate;
+            unsigned int original_cell0D_index;
+        };
+
+        struct EdgeData
+        {
+            std::array<unsigned int, 2> extremes;
+            unsigned int original_cell1D_index;
+        };
+
+        struct TriangleData
+        {
+            std::array<unsigned int, 3> vertices;
+            std::array<unsigned int, 3> edges;
+            unsigned int original_cell2D_index;
+        };
+
+        struct TetrahedronData
+        {
+            std::array<unsigned int, 4> vertices;
+            std::array<unsigned int, 6> edges;
+            std::array<unsigned int, 4> faces;
+            unsigned int original_cell3D_index;
+        };
+
+        std::vector<Gedim::MeshUtilities::ExtractTetrahedralMeshData::VertexData> vertices;
+        std::vector<Gedim::MeshUtilities::ExtractTetrahedralMeshData::EdgeData> edges;
+        std::vector<Gedim::MeshUtilities::ExtractTetrahedralMeshData::TriangleData> triangles;
+        std::vector<Gedim::MeshUtilities::ExtractTetrahedralMeshData::TetrahedronData> tetrahedra;
+
+        std::vector<unsigned int> original_cell0Ds_to_vertex;
+        std::vector<unsigned int> original_cell1Ds_to_edge;
+        std::vector<std::vector<unsigned int>> original_cell2Ds_to_triangles;
+        std::vector<std::vector<unsigned int>> original_cell3Ds_to_tetrahedra;
+
+        std::vector<std::vector<unsigned int>> cell2Ds_additional_point_to_vertex;
+        std::vector<std::vector<unsigned int>> cell3Ds_additional_point_to_vertex;
+    };
+
   public:
     MeshUtilities(){};
     ~MeshUtilities(){};
@@ -935,6 +1035,26 @@ struct MeshUtilities
     static void CreateQuadrilateralMeshFromTriangularMesh(const Gedim::GeometryUtilities &geometryUtilities,
                                                           const Gedim::IMeshDAO &triangular_mesh,
                                                           Gedim::IMeshDAO &mesh);
+
+    static MeshCell2DsTrianglesData ComputeMeshCell2DsTriangles(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                const Gedim::MeshUtilities::MeshCell2DsTrianglesData::TrianglesTypes triangles_type,
+                                                                const Gedim::IMeshDAO &mesh);
+
+    static MeshCell3DsTetrahedraData ComputeMeshCell3DsTetrahedra(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                  const Gedim::MeshUtilities::MeshCell2DsTrianglesData &cell2Ds_triangles,
+                                                                  const Gedim::MeshUtilities::MeshCell3DsTetrahedraData::TetrahedraTypes tetrahedra_type,
+                                                                  const Gedim::IMeshDAO &mesh);
+
+    static ExtractTetrahedralMeshData ExtractTriangularMesh(const Gedim::MeshUtilities::MeshCell2DsTrianglesData &cell2Ds_triangles,
+                                                            const Gedim::IMeshDAO &mesh);
+
+    static ExtractTetrahedralMeshData ExtractTetrahedralMesh(const Gedim::MeshUtilities::MeshCell2DsTrianglesData &cell2Ds_triangles,
+                                                             const Gedim::MeshUtilities::MeshCell3DsTetrahedraData &cell3Ds_tetrahedra,
+                                                             const Gedim::IMeshDAO &mesh);
+
+    static void TetrahedralMeshDataToMeshDAO(const ExtractTetrahedralMeshData &tetrahedral_mesh_data,
+                                             const Gedim::IMeshDAO &original_mesh,
+                                             Gedim::IMeshDAO &mesh);
 
     static void MakeMeshTriangularFaces(const std::vector<std::vector<unsigned int>> &faces_triangulation, Gedim::IMeshDAO &mesh);
 
