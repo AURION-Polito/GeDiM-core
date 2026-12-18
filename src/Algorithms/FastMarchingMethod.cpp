@@ -164,13 +164,6 @@ namespace Gedim
                                                     mesh_graph.mesh_vertices.at(k).coordinate,
                                                     mesh_graph.mesh_vertices.at(f_vij.at(min_time_and_index.second)).coordinate);
 
-            std::cout.precision(2);
-            std::cout<< "Face "<< " ";
-            std::cout<< std::scientific<< f_vij.at(0)<< ": "<< time_a<< " ";
-            std::cout<< std::scientific<< f_vij.at(1)<< ": "<< time_b<< " ";
-            std::cout<< std::scientific<< f_vij.at(2)<< ": "<< time_c<< " ";
-            std::cout<< std::scientific<< "found "<< ": "<< min_time<< std::endl;
-
             return min_time;
           }
           default:
@@ -652,11 +645,6 @@ namespace Gedim
                                                    {face_restriction_types::Free})
                                                : config.cell2Ds_restriction.at(f_vk);
 
-                if (face_restriction.type == face_restriction_types::Constrained)
-                {
-                  std::cout.precision(2);
-                  std::cout<< std::scientific<< "Face "<< f_vk<< " min_time of "<< adj_i<< ": "<< new_time_i<< std::endl;
-                }
                 const auto time_k = eikonal_tetrahedron(geometry_utilities,
                                                         mesh_graph,
                                                         config.speed_value,
