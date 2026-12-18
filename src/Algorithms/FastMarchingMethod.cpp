@@ -152,12 +152,25 @@ namespace Gedim
           {
             // this approximation can be improved considering
             // the minimum problem on the constrained face...too difficult :P
-            const double min_time = std::min(
-                                      {
-                                        time_a,
-                                        time_b,
-                                        time_c
-                                      });
+            std::pair<double, unsigned int> min_time_and_index = (time_a <= time_b) ?
+                                                                   std::make_pair(time_a, 0u) :
+                                                                   std::make_pair(time_b, 1u);
+            min_time_and_index = (time_c < min_time_and_index.first) ?
+                               std::make_pair(time_c, 2u) :
+                               min_time_and_index;
+            const double min_time = min_time_and_index.first +
+                                    compute_time_ij(geometry_utilities,
+                                                    constant_speed,
+                                                    mesh_graph.mesh_vertices.at(k).coordinate,
+                                                    mesh_graph.mesh_vertices.at(f_vij.at(min_time_and_index.second)).coordinate);
+
+            std::cout.precision(2);
+            std::cout<< "Face "<< " ";
+            std::cout<< std::scientific<< f_vij.at(0)<< ": "<< time_a<< " ";
+            std::cout<< std::scientific<< f_vij.at(1)<< ": "<< time_b<< " ";
+            std::cout<< std::scientific<< f_vij.at(2)<< ": "<< time_c<< " ";
+            std::cout<< std::scientific<< "found "<< ": "<< min_time<< std::endl;
+
             return min_time;
           }
           default:
@@ -639,6 +652,11 @@ namespace Gedim
                                                    {face_restriction_types::Free})
                                                : config.cell2Ds_restriction.at(f_vk);
 
+                if (face_restriction.type == face_restriction_types::Constrained)
+                {
+                  std::cout.precision(2);
+                  std::cout<< std::scientific<< "Face "<< f_vk<< " min_time of "<< adj_i<< ": "<< new_time_i<< std::endl;
+                }
                 const auto time_k = eikonal_tetrahedron(geometry_utilities,
                                                         mesh_graph,
                                                         config.speed_value,
