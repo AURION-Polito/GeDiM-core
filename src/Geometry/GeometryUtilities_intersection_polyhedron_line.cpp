@@ -92,6 +92,7 @@ namespace Gedim
         result.PolyhedronEdgeIntersections.at(i).Type =
             IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::MultipleIntersection;
         result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = 0;
+        continue;
       }
 
       const Eigen::Vector3d edgeOrigin = polyhedronVertices.col(edge_origin_id);
@@ -164,74 +165,125 @@ namespace Gedim
 
     for (unsigned int i = 0; i < numPolyhedronFaces; i++)
     {
-      // prendo il primo vertice della faccia come origine del piano
-      const int a = polyhedronFaces[i](0, 0); // contiene il primo indice della faccia
-      const Eigen::Vector3d &planeOrigin = polyhedronVertices.col(a);
-      const Eigen::Vector3d planeNormal = polyhedronFaceNormalDirections[i] ? polyhedronFaceNormals[i] : -polyhedronFaceNormals[i];
-
-      IntersectionSegmentPlaneResult r = IntersectionSegmentPlane(lineOrigin, s2, planeNormal, planeOrigin);
-      // se c'è intersezione con il piano contenente la faccia
-      if (r.Type == IntersectionSegmentPlaneResult::Types::SingleIntersection ||
-          r.Type == IntersectionSegmentPlaneResult::Types::MultipleIntersections)
+      bool line_on_face = false;
+      unsigned int face_edge_num_intersections = 0;
+      for (unsigned int f_e = 0; f_e < polyhedronFaces.at(i).cols(); ++f_e)
       {
-        Eigen::Vector3d inters;
-        double c;
-        if (r.Type == IntersectionSegmentPlaneResult::Types::SingleIntersection)
+        switch (result.PolyhedronEdgeIntersections.at(polyhedronFaces.at(i)(1, f_e)).Type)
         {
-          // salvo la coord curvilinea
-          c = r.SingleIntersection.CurvilinearCoordinate;
-          // calcolo le coordinate di intersezione
-          inters = lineOrigin + c * (s2 - lineOrigin);
+          case IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::NoIntersection:
+            continue;
+          case IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::SingleIntersection:
+            face_edge_num_intersections++;
+            continue;
+          case IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::MultipleIntersection:
+            line_on_face = true;
+            continue;
+          default:
+            throw std::runtime_error("Intersection face edge type not managed");
         }
-        else
-        {
-          c = 0.0;
-          inters = lineOrigin;
-        }
+      }
 
-        // controllo se l'intersezione è interna alla faccia
-        flag = false; // se è interna diventa true
+      if (!line_on_face &&
+          face_edge_num_intersections == 1)
+        continue;
 
-        PointPlanePositionTypes type = PointPlanePosition(PointPlaneDistance(inters, planeNormal, planeOrigin));
-        if (type == PointPlanePositionTypes::OnPlane)
-        {
-          if ((CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-               CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-              (CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-               CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::Coincident) &&
-              (CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-               CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-              (CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-               CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::Coincident) &&
-              (CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-               CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-              (CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-               CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::Coincident))
+      if (line_on_face ||
+          face_edge_num_intersections > 1)
+      {
+        result.PolyhedronEdgeIntersections.at(i).Type =
+            IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::MultipleIntersection;
+        result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = 0;
+        continue;
+      }
 
-            flag = true;
-        }
+      const Eigen::Vector3d planeOrigin = polyhedronVertices.col(polyhedronFaces.at(i)(0, 0));
+      const Eigen::Vector3d planeNormal = polyhedronFaceNormalDirections.at(i) ?
+                                            polyhedronFaceNormals.at(i) :
+                                            -polyhedronFaceNormals.at(i);
 
-        bool intGiaPresente = false;
-        for (unsigned int k = 0; k < coordCurv.size(); k++)
-        {
-          if (AreValuesEqual(coordCurv[k], max * c, Tolerance1D()))
-            intGiaPresente = true;
-        }
+      const auto intersection = IntersectionSegmentPlane(lineOrigin,
+                                                         line_end,
+                                                         planeNormal,
+                                                         planeOrigin);
 
-        if (flag && !intGiaPresente)
-        {
-          result.LineIntersections[numberOfIntersections].CurvilinearCoordinate = max * c;
-          coordCurv.push_back(max * c);
-          result.LineIntersections[numberOfIntersections].PolyhedronType =
-              IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace;
-          result.LineIntersections[numberOfIntersections].PolyhedronIndex = i;
+      switch (intersection.Type)
+      {
+        case IntersectionSegmentPlaneResult::Types::NoIntersection:
+          continue;
+        case IntersectionSegmentPlaneResult::Types::MultipleIntersections:
+          throw std::runtime_error("Impossible situation on face");
+        case IntersectionSegmentPlaneResult::Types::SingleIntersection:
+          break;
+        default:
+          throw std::runtime_error("Intersection plane type not managed");
+      }
 
-          result.PolyhedronFaceIntersections[i].Type =
-              IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::Intersection;
-          result.PolyhedronFaceIntersections[i].LineIntersectionIndex = numberOfIntersections;
+      const auto& single_intersection = intersection.SingleIntersection;
+      const Eigen::Vector3d intersection_coordinate = lineOrigin +
+                                                      single_intersection.CurvilinearCoordinate *
+                                                      lineTangent;
 
-          numberOfIntersections++;
-        }
+      // HERE Rotate polygon and intersection point ot 2D and run PointPolygonPosition
+      PointPolygonPosition();
+
+      Eigen::Vector3d inters;
+      double c;
+      if (r.Type == IntersectionSegmentPlaneResult::Types::SingleIntersection)
+      {
+        // salvo la coord curvilinea
+        c = r.SingleIntersection.CurvilinearCoordinate;
+        // calcolo le coordinate di intersezione
+        inters = lineOrigin + c * (s2 - lineOrigin);
+      }
+      else
+      {
+        c = 0.0;
+        inters = lineOrigin;
+      }
+
+      // controllo se l'intersezione è interna alla faccia
+      flag = false; // se è interna diventa true
+
+      PointPlanePositionTypes type = PointPlanePosition(PointPlaneDistance(inters, planeNormal, planeOrigin));
+      if (type == PointPlanePositionTypes::OnPlane)
+      {
+        if ((CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
+             CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
+             CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
+             CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
+             CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
+             CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
+             CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::Coincident))
+
+          flag = true;
+      }
+
+      bool intGiaPresente = false;
+      for (unsigned int k = 0; k < coordCurv.size(); k++)
+      {
+        if (AreValuesEqual(coordCurv[k], max * c, Tolerance1D()))
+          intGiaPresente = true;
+      }
+
+      if (flag && !intGiaPresente)
+      {
+        result.LineIntersections[numberOfIntersections].CurvilinearCoordinate = max * c;
+        coordCurv.push_back(max * c);
+        result.LineIntersections[numberOfIntersections].PolyhedronType =
+            IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace;
+        result.LineIntersections[numberOfIntersections].PolyhedronIndex = i;
+
+        result.PolyhedronFaceIntersections[i].Type =
+            IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::Intersection;
+        result.PolyhedronFaceIntersections[i].LineIntersectionIndex = numberOfIntersections;
+
+        numberOfIntersections++;
       }
     }
 
