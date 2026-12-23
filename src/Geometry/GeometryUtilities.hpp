@@ -442,8 +442,9 @@ class GeometryUtilities final
             enum struct Types
             {
                 Unknown = 0,
-                Intersection = 1,
-                NoIntersection = 2
+                SingleIntersection = 1,
+                MultipleIntersection = 2,
+                NoIntersection = 3
             };
 
             Gedim::GeometryUtilities::IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types Type =
@@ -1338,7 +1339,6 @@ class GeometryUtilities final
     /// \param lineTangent the line tangent
     /// \param lineOrigin the line origin
     /// \return the intersection result
-    /// \warning NOT TESTED PROPERLY
     IntersectionPolyhedronLineResult IntersectionPolyhedronLine(const Eigen::MatrixXd &polyhedronVertices,
                                                                 const Eigen::MatrixXi &polyhedronEdges,
                                                                 const std::vector<Eigen::MatrixXi> &polyhedronFaces,
