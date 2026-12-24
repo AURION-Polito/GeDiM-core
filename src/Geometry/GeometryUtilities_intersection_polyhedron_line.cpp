@@ -12,6 +12,8 @@
 #include "CommonUtilities.hpp"
 #include "GeometryUtilities.hpp"
 
+#include "fstream"
+
 namespace Gedim
 {
   // ***************************************************************************
@@ -250,12 +252,13 @@ namespace Gedim
           result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = result.LineIntersections.size();
 
           result.LineIntersections.push_back({
-                                               IntersectionPolyhedronLineResult::LineIntersection::Types::OnEdge,
+                                               IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace,
                                                i,
                                                single_intersection.CurvilinearCoordinate
                                              });
 
         }
+          break;
         case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Unknown:
           throw std::runtime_error("Position point face type error");
         default:
