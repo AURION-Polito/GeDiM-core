@@ -19,8 +19,11 @@ namespace Gedim
       const Eigen::MatrixXd &polyhedronVertices,
       const Eigen::MatrixXi &polyhedronEdges,
       const std::vector<Eigen::MatrixXi> &polyhedronFaces,
+      const std::vector<Eigen::MatrixXd> &polyhedronFaceRotatedVertices,
       const std::vector<Eigen::Vector3d> &polyhedronFaceNormals,
       const std::vector<bool> &polyhedronFaceNormalDirections,
+      const std::vector<Eigen::Vector3d> &polyhedronFaceTranslations,
+      const std::vector<Eigen::Matrix3d> &polyhedronFaceRotationMatrices,
       const Eigen::Vector3d &lineTangent,
       const Eigen::Vector3d &lineOrigin) const
   {
@@ -32,6 +35,7 @@ namespace Gedim
     const unsigned int numPolyhedronEdges = polyhedronEdges.cols();
     const unsigned int numPolyhedronFaces = polyhedronFaces.size();
 
+    bool multiple_intersection = false;
     result.PolyhedronVertexIntersections.resize(numPolyhedronVertices);
     result.PolyhedronEdgeIntersections.resize(numPolyhedronEdges);
     result.PolyhedronFaceIntersections.resize(numPolyhedronFaces);
@@ -92,6 +96,7 @@ namespace Gedim
         result.PolyhedronEdgeIntersections.at(i).Type =
             IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::MultipleIntersection;
         result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = 0;
+        multiple_intersection = true;
         continue;
       }
 
@@ -191,9 +196,10 @@ namespace Gedim
       if (line_on_face ||
           face_edge_num_intersections > 1)
       {
-        result.PolyhedronEdgeIntersections.at(i).Type =
-            IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::MultipleIntersection;
-        result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = 0;
+        result.PolyhedronFaceIntersections.at(i).Type =
+            IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::MultipleIntersection;
+        result.PolyhedronFaceIntersections.at(i).LineIntersectionIndex = 0;
+        multiple_intersection = true;
         continue;
       }
 
@@ -224,77 +230,49 @@ namespace Gedim
                                                       single_intersection.CurvilinearCoordinate *
                                                       lineTangent;
 
-      // HERE Rotate polygon and intersection point ot 2D and run PointPolygonPosition
-      PointPolygonPosition();
+      const Eigen::Vector3d intersection_coordinate_2D =
+          RotatePointsFrom3DTo2D(intersection_coordinate,
+                                 polyhedronFaceRotationMatrices.at(i).transpose(),
+                                 polyhedronFaceTranslations.at(i));
 
-      Eigen::Vector3d inters;
-      double c;
-      if (r.Type == IntersectionSegmentPlaneResult::Types::SingleIntersection)
+      const auto point_face_position = PointPolygonPosition_RayCasting(intersection_coordinate_2D,
+                                                                       polyhedronFaceRotatedVertices.at(i));
+
+      switch (point_face_position.Type)
       {
-        // salvo la coord curvilinea
-        c = r.SingleIntersection.CurvilinearCoordinate;
-        // calcolo le coordinate di intersezione
-        inters = lineOrigin + c * (s2 - lineOrigin);
-      }
-      else
-      {
-        c = 0.0;
-        inters = lineOrigin;
-      }
+        case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::BorderVertex:
+        case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::BorderEdge:
+          throw std::runtime_error("Impossible situation on face");
+        case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Inside:
+        {
+          result.PolyhedronFaceIntersections.at(i).Type =
+              IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::SingleIntersection;
+          result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = result.LineIntersections.size();
 
-      // controllo se l'intersezione è interna alla faccia
-      flag = false; // se è interna diventa true
+          result.LineIntersections.push_back({
+                                               IntersectionPolyhedronLineResult::LineIntersection::Types::OnEdge,
+                                               i,
+                                               single_intersection.CurvilinearCoordinate
+                                             });
 
-      PointPlanePositionTypes type = PointPlanePosition(PointPlaneDistance(inters, planeNormal, planeOrigin));
-      if (type == PointPlanePositionTypes::OnPlane)
-      {
-        if ((CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-             CompareValues(inters(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-            (CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-             CompareValues(inters(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::Coincident) &&
-            (CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-             CompareValues(inters(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-            (CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-             CompareValues(inters(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::Coincident) &&
-            (CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
-             CompareValues(inters(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::Coincident) &&
-            (CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
-             CompareValues(inters(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::Coincident))
-
-          flag = true;
-      }
-
-      bool intGiaPresente = false;
-      for (unsigned int k = 0; k < coordCurv.size(); k++)
-      {
-        if (AreValuesEqual(coordCurv[k], max * c, Tolerance1D()))
-          intGiaPresente = true;
-      }
-
-      if (flag && !intGiaPresente)
-      {
-        result.LineIntersections[numberOfIntersections].CurvilinearCoordinate = max * c;
-        coordCurv.push_back(max * c);
-        result.LineIntersections[numberOfIntersections].PolyhedronType =
-            IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace;
-        result.LineIntersections[numberOfIntersections].PolyhedronIndex = i;
-
-        result.PolyhedronFaceIntersections[i].Type =
-            IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::Intersection;
-        result.PolyhedronFaceIntersections[i].LineIntersectionIndex = numberOfIntersections;
-
-        numberOfIntersections++;
+        }
+        case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Unknown:
+          throw std::runtime_error("Position point face type error");
+        default:
+          throw std::runtime_error("Position point face type not managed");
       }
     }
 
-    if (numberOfIntersections == 0)
-      result.Type = IntersectionPolyhedronLineResult::Types::None;
-    else if (numberOfIntersections == 1)
-      result.Type = IntersectionPolyhedronLineResult::Types::OneIntersection;
-    else if (numberOfIntersections == 2)
-      result.Type = IntersectionPolyhedronLineResult::Types::TwoIntersections;
-
     result.LineIntersections.shrink_to_fit();
+
+    if (multiple_intersection)
+      result.Type = IntersectionPolyhedronLineResult::Types::MultipleIntersections;
+    else if (result.LineIntersections.size() == 0)
+      result.Type = IntersectionPolyhedronLineResult::Types::None;
+    else if (result.LineIntersections.size() == 1)
+      result.Type = IntersectionPolyhedronLineResult::Types::OneIntersection;
+    else if (result.LineIntersections.size() == 2)
+      result.Type = IntersectionPolyhedronLineResult::Types::TwoIntersections;
 
     return result;
   }

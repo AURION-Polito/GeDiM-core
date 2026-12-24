@@ -332,119 +332,14 @@ GeometryUtilities::IntersectionSegmentPlaneResult GeometryUtilities::Intersectio
     return result;
 }
 // ***************************************************************************
-GeometryUtilities::IntersectionPolyhedronLineResult GeometryUtilities::IntersectionPolyhedronSegment(
-    const Eigen::MatrixXd &polyhedronVertices,
-    const Eigen::MatrixXi &polyhedronEdges,
-    const vector<Eigen::MatrixXi> &polyhedronFaces,
-    const Eigen::Vector3d &segmentOrigin,
-    const Eigen::Vector3d &segmentEnd,
-    const Eigen::Vector3d &,
-    const IntersectionPolyhedronLineResult &polyhedronLineIntersections) const
-{
-    IntersectionPolyhedronLineResult result;
-
-    int polIndex;
-    int numIntersLine;
-    int numIntersSegm = 0;
-    numIntersLine = polyhedronLineIntersections.LineIntersections.size();
-
-    result.PolyhedronVertexIntersections.resize(polyhedronVertices.size());
-    result.PolyhedronEdgeIntersections.resize(polyhedronEdges.size());
-    result.PolyhedronFaceIntersections.resize(polyhedronFaces.size());
-    result.LineIntersections.resize(2);
-
-    for (int i = 0; i < numIntersLine; i++)
-    {
-        if ((CompareValues(polyhedronLineIntersections.LineIntersections[i].CurvilinearCoordinate, 1, Tolerance1D()) ==
-                 CompareTypes::FirstBeforeSecond ||
-             CompareValues(polyhedronLineIntersections.LineIntersections[i].CurvilinearCoordinate, 1, Tolerance1D()) ==
-                 CompareTypes::Coincident) &&
-            (CompareValues(polyhedronLineIntersections.LineIntersections[i].CurvilinearCoordinate, 0, Tolerance1D()) ==
-                 CompareTypes::SecondBeforeFirst ||
-             CompareValues(polyhedronLineIntersections.LineIntersections[i].CurvilinearCoordinate, 0, Tolerance1D()) ==
-                 CompareTypes::Coincident))
-        {
-            result.LineIntersections[numIntersSegm].CurvilinearCoordinate =
-                polyhedronLineIntersections.LineIntersections[i].CurvilinearCoordinate;
-            result.LineIntersections[numIntersSegm].PolyhedronType = polyhedronLineIntersections.LineIntersections[i].PolyhedronType;
-            polIndex = polyhedronLineIntersections.LineIntersections[i].PolyhedronIndex;
-            result.LineIntersections[numIntersSegm].PolyhedronIndex = polyhedronLineIntersections.LineIntersections[i].PolyhedronIndex;
-
-            if (result.LineIntersections[numIntersSegm].PolyhedronType ==
-                IntersectionPolyhedronLineResult::LineIntersection::Types::OnVertex)
-            {
-                result.PolyhedronVertexIntersections[polIndex].Type =
-                    IntersectionPolyhedronLineResult::PolyhedronVertexIntersection::Types::Intersection;
-                result.PolyhedronVertexIntersections[polIndex].LineIntersectionIndex = numIntersSegm;
-            }
-            else if (result.LineIntersections[numIntersSegm].PolyhedronType ==
-                     IntersectionPolyhedronLineResult::LineIntersection::Types::OnEdge)
-            {
-                result.PolyhedronEdgeIntersections[polIndex].Type =
-                    IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types::Intersection;
-                result.PolyhedronEdgeIntersections[polIndex].LineIntersectionIndex = numIntersSegm;
-            }
-            else if (result.LineIntersections[numIntersSegm].PolyhedronType ==
-                     IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace)
-            {
-                result.PolyhedronFaceIntersections[polIndex].Type =
-                    IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::Intersection;
-                result.PolyhedronFaceIntersections[polIndex].LineIntersectionIndex = numIntersSegm;
-            }
-
-            numIntersSegm++;
-        }
-    }
-
-    // controllo se ho dimenticato qualche intersezione sui vertici
-    if (numIntersLine > numIntersSegm)
-    {
-        if ((CompareValues(segmentOrigin(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentOrigin(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst) &&
-            (CompareValues(segmentOrigin(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentOrigin(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst) &&
-            (CompareValues(segmentOrigin(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentOrigin(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst))
-        {
-            result.LineIntersections[numIntersSegm].CurvilinearCoordinate = 0.0;
-            result.LineIntersections[numIntersSegm].PolyhedronType =
-                IntersectionPolyhedronLineResult::LineIntersection::Types::Inside;
-            result.LineIntersections[numIntersSegm].PolyhedronIndex = 0;
-            numIntersSegm++;
-        }
-        if ((CompareValues(segmentEnd(0), polyhedronVertices(0, 1), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentEnd(0), polyhedronVertices(0, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst) &&
-            (CompareValues(segmentEnd(1), polyhedronVertices(1, 3), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentEnd(1), polyhedronVertices(1, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst) &&
-            (CompareValues(segmentEnd(2), polyhedronVertices(2, 4), Tolerance1D()) == CompareTypes::FirstBeforeSecond) &&
-            (CompareValues(segmentEnd(2), polyhedronVertices(2, 0), Tolerance1D()) == CompareTypes::SecondBeforeFirst))
-        {
-            result.LineIntersections[numIntersSegm].CurvilinearCoordinate = 1.0;
-            result.LineIntersections[numIntersSegm].PolyhedronType =
-                IntersectionPolyhedronLineResult::LineIntersection::Types::Inside;
-            result.LineIntersections[numIntersSegm].PolyhedronIndex = 0;
-            numIntersSegm++;
-        }
-    }
-
-    if (numIntersSegm == 0)
-        result.Type = IntersectionPolyhedronLineResult::Types::None;
-    else if (numIntersSegm == 1)
-        result.Type = IntersectionPolyhedronLineResult::Types::OneIntersection;
-    else if (numIntersSegm == 2)
-        result.Type = IntersectionPolyhedronLineResult::Types::TwoIntersections;
-
-    result.LineIntersections.resize(numIntersSegm);
-
-    return result;
-}
-// ***************************************************************************
 GeometryUtilities::IntersectionPolyhedronsSegmentResult GeometryUtilities::IntersectionPolyhedronsSegment(
     const vector<Gedim::GeometryUtilities::Polyhedron> &polyhedrons,
-    const vector<vector<Eigen::Vector3d>> &polyhedronFaceNormals,
-    const vector<vector<bool>> &polyhedronFaceNormalDirections,
+    const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceRotatedVertices,
+    const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceNormals,
+    const std::vector<std::vector<bool>> &polyhedronsFaceNormalDirections,
+    const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceTranslations,
+    const std::vector<std::vector<Eigen::Matrix3d>> &polyhedronsFaceRotationMatrices,
     const Eigen::Vector3d &segmentOrigin,
-    const Eigen::Vector3d &segmentEnd,
     const Eigen::Vector3d &segmentTangent) const
 {
     IntersectionPolyhedronsSegmentResult result;
@@ -468,15 +363,18 @@ GeometryUtilities::IntersectionPolyhedronsSegmentResult GeometryUtilities::Inter
 
     for (int i = 0; i < numCelle; i++)
     {
-        IntersectionPolyhedronLineResult rl = IntersectionPolyhedronLine(polyhedrons[i].Vertices,
+        const auto rl = IntersectionPolyhedronLine(polyhedrons[i].Vertices,
                                                                          polyhedrons[i].Edges,
                                                                          polyhedrons[i].Faces,
-                                                                         polyhedronFaceNormals[i],
-                                                                         polyhedronFaceNormalDirections[i],
+                                                                         polyhedronsFaceRotatedVertices[i],
+                                                                         polyhedronsFaceNormals[i],
+                                                                         polyhedronsFaceNormalDirections[i],
+                                                                         polyhedronsFaceTranslations[i],
+                                                                         polyhedronsFaceRotationMatrices[i],
                                                                          segmentTangent,
                                                                          segmentOrigin);
-        IntersectionPolyhedronLineResult rs =
-            IntersectionPolyhedronSegment(polyhedrons[i].Vertices, polyhedrons[i].Edges, polyhedrons[i].Faces, segmentOrigin, segmentEnd, segmentTangent, rl);
+        const auto rs =
+            IntersectionPolyhedronSegment(polyhedrons[i].Vertices, polyhedrons[i].Edges, polyhedrons[i].Faces, rl);
         if (rs.Type == IntersectionPolyhedronLineResult::Types::OneIntersection)
             inters = 1;
         else if (rs.Type == IntersectionPolyhedronLineResult::Types::TwoIntersections)
