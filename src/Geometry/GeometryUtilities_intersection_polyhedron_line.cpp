@@ -77,7 +77,7 @@ namespace Gedim
                                              i,
                                              PointLineCurvilinearCoordinate(vertex,
                                              lineOrigin,
-                                             lineOrigin,
+                                             lineTangent,
                                              line_squared_norm)
                                            });
       }
@@ -133,7 +133,7 @@ namespace Gedim
           throw std::runtime_error("Intersection segment type not managed");
       }
 
-      const auto single_intersection = intersection.SecondSegmentIntersections.at(0);
+      const auto single_intersection = intersection.FirstSegmentIntersections.at(0);
       switch (single_intersection.Type)
       {
         case Gedim::GeometryUtilities::PointSegmentPositionTypes::LeftTheSegment:
@@ -160,7 +160,7 @@ namespace Gedim
                                                i,
                                                PointLineCurvilinearCoordinate(intersection_coordinate,
                                                lineOrigin,
-                                               lineOrigin,
+                                               lineTangent,
                                                line_squared_norm)
                                              });
         }
@@ -172,6 +172,30 @@ namespace Gedim
 
     for (unsigned int i = 0; i < numPolyhedronFaces; i++)
     {
+      unsigned int face_vertex_num_intersections = 0;
+      for (unsigned int f_v = 0; f_v < polyhedronFaces.at(i).cols(); ++f_v)
+      {
+        switch (result.PolyhedronVertexIntersections.at(polyhedronFaces.at(i)(0, f_v)).Type)
+        {
+          case IntersectionPolyhedronLineResult::PolyhedronVertexIntersection::Types::NoIntersection:
+            continue;
+          case IntersectionPolyhedronLineResult::PolyhedronVertexIntersection::Types::Intersection:
+            face_vertex_num_intersections++;
+            continue;
+          default:
+            throw std::runtime_error("Intersection face vertex type not managed");
+        }
+      }
+
+      if (face_vertex_num_intersections > 1)
+      {
+        result.PolyhedronFaceIntersections.at(i).Type =
+            IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::MultipleIntersection;
+        result.PolyhedronFaceIntersections.at(i).LineIntersectionIndex = 0;
+        multiple_intersection = true;
+        continue;
+      }
+
       bool line_on_face = false;
       unsigned int face_edge_num_intersections = 0;
       for (unsigned int f_e = 0; f_e < polyhedronFaces.at(i).cols(); ++f_e)
@@ -243,7 +267,7 @@ namespace Gedim
       {
         case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::BorderVertex:
         case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::BorderEdge:
-          throw std::runtime_error("Impossible situation on face");
+          continue;
         case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Inside:
         {
           result.PolyhedronFaceIntersections.at(i).Type =
