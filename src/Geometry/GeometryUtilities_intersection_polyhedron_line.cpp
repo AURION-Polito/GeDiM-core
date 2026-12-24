@@ -218,9 +218,8 @@ namespace Gedim
       switch (intersection.Type)
       {
         case IntersectionSegmentPlaneResult::Types::NoIntersection:
-          continue;
         case IntersectionSegmentPlaneResult::Types::MultipleIntersections:
-          throw std::runtime_error("Impossible situation on face");
+          continue;
         case IntersectionSegmentPlaneResult::Types::SingleIntersection:
           break;
         default:
@@ -249,7 +248,7 @@ namespace Gedim
         {
           result.PolyhedronFaceIntersections.at(i).Type =
               IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types::SingleIntersection;
-          result.PolyhedronEdgeIntersections.at(i).LineIntersectionIndex = result.LineIntersections.size();
+          result.PolyhedronFaceIntersections.at(i).LineIntersectionIndex = result.LineIntersections.size();
 
           result.LineIntersections.push_back({
                                                IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace,
@@ -259,6 +258,8 @@ namespace Gedim
 
         }
           break;
+        case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Outside:
+          continue;
         case Gedim::GeometryUtilities::PointPolygonPositionResult::Types::Unknown:
           throw std::runtime_error("Position point face type error");
         default:
