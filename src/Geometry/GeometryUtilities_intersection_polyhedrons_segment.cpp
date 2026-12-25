@@ -147,28 +147,31 @@ namespace Gedim
                 point.second.Cell3DIndices.end());
     }
 
-    result.Segments.reserve(result.Points.size() - 1);
-    for (auto it = result.Points.begin(); it != result.Points.end(); ++it)
+    if (result.Points.size() > 0)
     {
-      auto next = std::next(it);
+      result.Segments.reserve(result.Points.size() - 1);
+      for (auto it = result.Points.begin(); it != result.Points.end(); ++it)
+      {
+        auto next = std::next(it);
 
-      if (next == result.Points.end())
-        break;
+        if (next == result.Points.end())
+          break;
 
-      const auto& currentValue = it->second;
-      const auto& nextValue = next->second;
+        const auto& currentValue = it->second;
+        const auto& nextValue = next->second;
 
-      Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult::IntersectionSegment segment;
+        Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult::IntersectionSegment segment;
 
-      std::set_intersection(
-          currentValue.Cell3DIndices.begin(), currentValue.Cell3DIndices.end(),
-          nextValue.Cell3DIndices.begin(), nextValue.Cell3DIndices.end(),
-          std::back_inserter(segment.Cell3DIndices)
-      );
+        std::set_intersection(
+              currentValue.Cell3DIndices.begin(), currentValue.Cell3DIndices.end(),
+              nextValue.Cell3DIndices.begin(), nextValue.Cell3DIndices.end(),
+              std::back_inserter(segment.Cell3DIndices)
+              );
 
-      result.Segments.push_back(segment);
+        result.Segments.push_back(segment);
+      }
+      result.Segments.shrink_to_fit();
     }
-    result.Segments.shrink_to_fit();
 
     return result;
   }
