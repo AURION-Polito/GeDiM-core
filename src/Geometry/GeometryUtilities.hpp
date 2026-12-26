@@ -1373,7 +1373,6 @@ class GeometryUtilities final
     /// \param segmentEnd the segment end
     /// \param segmentTangent the segment tangent
     /// \return the intersection result
-    /// \warning NOT TESTED PROPERLY
     Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult IntersectionPolyhedronsSegment(
         const std::vector<Polyhedron> &polyhedrons,
         const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceVertices,
