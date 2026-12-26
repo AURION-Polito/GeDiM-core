@@ -1376,6 +1376,7 @@ class GeometryUtilities final
     /// \warning NOT TESTED PROPERLY
     Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult IntersectionPolyhedronsSegment(
         const std::vector<Polyhedron> &polyhedrons,
+        const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceVertices,
         const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceRotatedVertices,
         const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceNormals,
         const std::vector<std::vector<bool>> &polyhedronsFaceNormalDirections,

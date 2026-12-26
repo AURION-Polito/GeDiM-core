@@ -19,6 +19,7 @@ namespace Gedim
   // ***************************************************************************
   GeometryUtilities::IntersectionPolyhedronsSegmentResult GeometryUtilities::IntersectionPolyhedronsSegment(
       const std::vector<Gedim::GeometryUtilities::Polyhedron> &polyhedrons,
+      const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceVertices,
       const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceRotatedVertices,
       const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceNormals,
       const std::vector<std::vector<bool>> &polyhedronsFaceNormalDirections,
@@ -31,6 +32,64 @@ namespace Gedim
 
     for (unsigned int i = 0; i < polyhedrons.size(); ++i)
     {
+      const auto origin_polyhedron_position = PointPolyhedronPosition(segmentOrigin,
+                                                                      polyhedrons.at(i).Faces,
+                                                                      polyhedronsFaceVertices.at(i),
+                                                                      polyhedronsFaceRotatedVertices.at(i),
+                                                                      polyhedronsFaceNormals.at(i),
+                                                                      polyhedronsFaceNormalDirections.at(i),
+                                                                      polyhedronsFaceTranslations.at(i),
+                                                                      polyhedronsFaceRotationMatrices.at(i));
+
+      switch (origin_polyhedron_position.Type)
+      {
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderVertex:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderEdge:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderFace:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::Outside:
+          break;
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::Inside:
+        {
+          Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult::IntersectionPoint point;
+          point.Cell3DIndices.reserve(polyhedrons.size());
+          point.Cell3DIndices.push_back(i);
+          result.Points.insert(std::make_pair(0.0,
+                                              point));
+        }
+          break;
+        default:
+          throw std::runtime_error("origin position not managed");
+      }
+
+      const auto end_polyhedron_position = PointPolyhedronPosition(segmentOrigin + segmentTangent,
+                                                                   polyhedrons.at(i).Faces,
+                                                                   polyhedronsFaceVertices.at(i),
+                                                                   polyhedronsFaceRotatedVertices.at(i),
+                                                                   polyhedronsFaceNormals.at(i),
+                                                                   polyhedronsFaceNormalDirections.at(i),
+                                                                   polyhedronsFaceTranslations.at(i),
+                                                                   polyhedronsFaceRotationMatrices.at(i));
+
+      switch (end_polyhedron_position.Type)
+      {
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderVertex:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderEdge:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::BorderFace:
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::Outside:
+          break;
+        case Gedim::GeometryUtilities::PointPolyhedronPositionResult::Types::Inside:
+        {
+          Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult::IntersectionPoint point;
+          point.Cell3DIndices.reserve(polyhedrons.size());
+          point.Cell3DIndices.push_back(i);
+          result.Points.insert(std::make_pair(1.0,
+                                              point));
+        }
+          break;
+        default:
+          throw std::runtime_error("origin position not managed");
+      }
+
       const auto intersection_line = IntersectionPolyhedronLine(polyhedrons.at(i).Vertices,
                                                                 polyhedrons.at(i).Edges,
                                                                 polyhedrons.at(i).Faces,
@@ -168,6 +227,7 @@ namespace Gedim
               std::back_inserter(segment.Cell3DIndices)
               );
 
+        segment.Points = { it->first, next->first };
         result.Segments.push_back(segment);
       }
       result.Segments.shrink_to_fit();
