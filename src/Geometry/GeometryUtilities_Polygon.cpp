@@ -471,6 +471,133 @@ vector<unsigned int> GeometryUtilities::PolygonTriangulationByFirstVertex(const 
     return vector<unsigned int>(triangleList.begin(), triangleList.end());
 }
 // ***************************************************************************
+std::vector<unsigned int> GeometryUtilities::Polygon3DTriangulationByEarClipping(const Eigen::MatrixXd &polygon_vertices) const
+{
+    Gedim::Output::Assert(polygon_vertices.rows() == 3 && polygon_vertices.cols() > 2);
+
+    const unsigned int m = polygon_vertices.cols();
+    std::vector<unsigned int> triangleList;
+
+    // Compute polygon normal via Newell's method.
+    Eigen::Vector3d normal = Eigen::Vector3d::Zero();
+    {
+        const Eigen::Vector3d pLast = polygon_vertices.col(m - 1);
+        double xp = pLast[0], yp = pLast[1], zp = pLast[2];
+        for (unsigned int i = 0; i < m; i++)
+        {
+            const Eigen::Vector3d pi = polygon_vertices.col(i);
+            double x = pi[0], y = pi[1], z = pi[2];
+            normal[0] += (yp - y) * (zp + z);
+            normal[1] += (zp - z) * (xp + x);
+            normal[2] += (xp - x) * (yp + y);
+            xp = x;
+            yp = y;
+            zp = z;
+        }
+    }
+
+    const double normLen2 = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
+    if (IsValueZero(normLen2, Tolerance1DSquared()))
+        throw std::runtime_error("not valid polygon");
+
+    // Stores previous and next indices
+    std::vector<unsigned int> prevBuf(m);
+    std::vector<unsigned int> nextBuf(m);
+    for (unsigned int i = 0; i < m; ++i)
+    {
+        prevBuf[i] = (i + m - 1) % m;
+        nextBuf[i] = (i + 1) % m;
+    }
+
+    auto isEar = [&](unsigned int b) -> bool {
+        const unsigned int a = prevBuf[b];
+        const unsigned int c = nextBuf[b];
+        const Eigen::Vector3d pa = polygon_vertices.col(a);
+        const Eigen::Vector3d pb = polygon_vertices.col(b);
+        const Eigen::Vector3d pc = polygon_vertices.col(c);
+        const double ax = pa[0], ay = pa[1], az = pa[2];
+        const double bx = pb[0], by = pb[1], bz = pb[2];
+        const double cx = pc[0], cy = pc[1], cz = pc[2];
+
+        // Convexity at b: ((b - a) x (c - b)) . normal > 0
+        const double e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+        const double e2x = cx - bx, e2y = cy - by, e2z = cz - bz;
+        const double crx = e1y * e2z - e1z * e2y;
+        const double cry = e1z * e2x - e1x * e2z;
+        const double crz = e1x * e2y - e1y * e2x;
+        if (IsValueLowerOrEqual(crx * normal[0] + cry * normal[1] + crz * normal[2], 0.0, Tolerance1DSquared()))
+            return false; // reflex or zero-area
+
+        // No other vertex in the remaining polygon may lie strictly inside
+        // triangle (a, b, c). Use the polygon normal as the projection axis for
+        // a same-side test against each triangle edge.
+        for (unsigned int q = nextBuf[c]; q != a; q = nextBuf[q])
+        {
+            auto pq = polygon_vertices.col(q);
+            const double qx = pq[0], qy = pq[1], qz = pq[2];
+            auto sideOf = [&](double sx, double sy, double sz, double ex, double ey, double ez) -> double {
+                const double dx = ex - sx, dy = ey - sy, dz = ez - sz;
+                const double rx = qx - sx, ry = qy - sy, rz = qz - sz;
+                const double tcrx = dy * rz - dz * ry;
+                const double tcry = dz * rx - dx * rz;
+                const double tcrz = dx * ry - dy * rx;
+                return tcrx * normal[0] + tcry * normal[1] + tcrz * normal[2];
+            };
+            const double s1 = sideOf(ax, ay, az, bx, by, bz);
+            const double s2 = sideOf(bx, by, bz, cx, cy, cz);
+            const double s3 = sideOf(cx, cy, cz, ax, ay, az);
+            if (IsValuePositive(s1, Tolerance1DSquared()) && IsValuePositive(s2, Tolerance1DSquared()) &&
+                IsValuePositive(s3, Tolerance1DSquared()))
+                return false;
+        }
+        return true;
+    };
+
+    unsigned int remaining = m;
+    unsigned int current = 1 % m;
+    unsigned int safetyBudget = 2 * m;
+    while (remaining > 3 && safetyBudget > 0)
+    {
+        if (isEar(current))
+        {
+            const unsigned int a = prevBuf[current];
+            const unsigned int c = nextBuf[current];
+            triangleList.insert(triangleList.end(), {a, current, c});
+            nextBuf[a] = c;
+            prevBuf[c] = a;
+            current = c;
+            remaining--;
+            safetyBudget = 2 * m;
+        }
+        else
+        {
+            current = nextBuf[current];
+            safetyBudget--;
+        }
+    }
+
+    if (remaining > 3)
+    {
+        const unsigned int head = current;
+        unsigned int v = nextBuf[head];
+        unsigned int vn = nextBuf[v];
+        while (vn != head)
+        {
+            triangleList.insert(triangleList.end(), {head, v, vn});
+            v = vn;
+            vn = nextBuf[vn];
+        }
+        return triangleList;
+    }
+
+    // Stores the last triangles
+    triangleList.insert(triangleList.end(), {prevBuf[current], current, nextBuf[current]});
+
+    Output::Assert(triangleList.size() % 3 == 0);
+
+    return triangleList;
+}
+// ***************************************************************************
 std::vector<unsigned int> GeometryUtilities::PolygonTriangulationByEarClipping(const Eigen::MatrixXd &polygonVertices) const
 {
     Output::Assert(polygonVertices.rows() == 3 && polygonVertices.cols() > 2);

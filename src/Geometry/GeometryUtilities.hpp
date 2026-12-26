@@ -1521,6 +1521,12 @@ class GeometryUtilities final
     /// \return the sub-division triangulation, size 1 x 3 * numTriangles
     std::vector<unsigned int> PolygonTriangulationByEarClipping(const Eigen::MatrixXd &polygonVertices) const;
 
+    /// \brief Concave Polygon 3D Triangulation with ear clipping algorithm
+    /// (adapted from vtk ear clipping version with Newell's plane projection)
+    /// \param polygonVertices the polygon vertices, size 3 x numPolygonVertices
+    /// \return the sub-division triangulation, size 1 x 3 * numTriangles
+    std::vector<unsigned int> Polygon3DTriangulationByEarClipping(const Eigen::MatrixXd &polygon_vertices) const;
+
     /// \brief Convex Polygon simple Triangulation from an internal point
     /// \param polygonVertices the polygon vertices, size 3 x numPolygonVertices
     /// \param point internal polygon point

@@ -558,6 +558,21 @@ struct MeshUtilities
         Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData surface_triangles;
     };
 
+    struct MarchingPolyhedraResult
+    {
+        /// See Joaquín López, Adolfo Esteban, Julio Hernández, Pablo Gómez, Rosendo Zamora, Claudio Zanzi, Félix Faura,
+        /// "A new isosurface extraction method on arbitrary grids", Journal of Computational Physics, Volume 444, 2021,
+        /// 110579, ISSN 0021-9991, https://doi.org/10.1016/j.jcp.2021.110579.
+        std::vector<bool> IA;
+        std::vector<std::vector<std::vector<unsigned int>>> IPVINT;
+        std::vector<std::vector<std::vector<bool>>> IPVINT_KEY;
+        std::vector<std::vector<std::vector<unsigned int>>> IPVISO;
+
+        Gedim::MeshUtilities::IntersectMeshWithSurfaceResult surface_intersections;
+        Gedim::MeshUtilities::MarchingSquaresResult::SurfaceSegmentsData surface_segments;
+        Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData surface_triangles;
+    };
+
     struct ConformMeshToSurfaceResult
     {
         std::vector<unsigned int> new_cell0Ds_to_original_cell0D;
@@ -1460,6 +1475,21 @@ struct MeshUtilities
     static Gedim::MeshUtilities::MarchingCubesResult MarchingCubes(const Gedim::GeometryUtilities &geometry_utilities,
                                                                    const std::function<Eigen::VectorXd(const Eigen::MatrixXd &)> &surface_implicit_equation,
                                                                    const Gedim::IMeshDAO &mesh);
+
+    /// See Joaquín López, Adolfo Esteban, Julio Hernández, Pablo Gómez, Rosendo Zamora, Claudio Zanzi, Félix Faura, "A
+    /// new isosurface extraction method on arbitrary grids", Journal of Computational Physics, Volume 444, 2021,
+    /// 110579, ISSN 0021-9991, https://doi.org/10.1016/j.jcp.2021.110579.
+    static inline Gedim::MeshUtilities::MarchingPolyhedraResult MarchingPolyhedra(
+        const Gedim::GeometryUtilities &geometry_utilities,
+        const std::function<Eigen::VectorXd(const Eigen::MatrixXd &)> &surface_implicit_equation,
+        const Gedim::IMeshDAO &mesh)
+    {
+        return MarchingPolyhedra(geometry_utilities, surface_implicit_equation(mesh.Cell0DsCoordinates()), mesh);
+    }
+
+    static Gedim::MeshUtilities::MarchingPolyhedraResult MarchingPolyhedra(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                           const Eigen::VectorXd &cell0Ds_surface_values,
+                                                                           const Gedim::IMeshDAO &mesh);
 };
 
 } // namespace Gedim

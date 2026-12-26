@@ -12,8 +12,9 @@
 #ifndef __PlatonicSolid_H
 #define __PlatonicSolid_H
 
+#include "CommonUtilities.hpp"
 #include "GeometryUtilities.hpp"
-#include "MeshMatricesDAO.hpp"
+#include "MeshMatrices.hpp"
 #include "MeshUtilities.hpp"
 #include <numeric>
 
@@ -23,20 +24,25 @@ namespace Gedim
 /// \copyright See top level LICENSE file for details.
 ///
 /// https://danielsieger.com/blog/2021/01/03/generating-platonic-solids.html
-class PlatonicSolid final
+struct PlatonicSolid final
 {
+  private:
     const Gedim::GeometryUtilities &geometryUtilities;
-    const Gedim::MeshUtilities &meshUtilities;
 
   public:
     PlatonicSolid(const Gedim::GeometryUtilities &geometryUtilities, const Gedim::MeshUtilities &meshUtilities)
-        : geometryUtilities(geometryUtilities), meshUtilities(meshUtilities)
+        : geometryUtilities(geometryUtilities)
+    {
+        Gedim::Utilities::Unused(meshUtilities);
+    }
+
+    PlatonicSolid(const Gedim::GeometryUtilities &geometryUtilities) : geometryUtilities(geometryUtilities)
     {
     }
 
-    virtual ~PlatonicSolid() {};
+    virtual ~PlatonicSolid(){};
 
-    void project_to_unit_sphere(Gedim::GeometryUtilities::Polyhedron &polyhedron) const
+    static inline void project_to_unit_sphere(Gedim::GeometryUtilities::Polyhedron &polyhedron)
     {
         polyhedron.Vertices.colwise().normalize();
     }
@@ -151,9 +157,9 @@ class PlatonicSolid final
 
     Gedim::GeometryUtilities::Polyhedron dual_polyhedron(const Gedim::GeometryUtilities::Polyhedron &polyhedron) const;
 
-    void first_class_geodesic_polyhedron(const Gedim::GeometryUtilities::Polyhedron &starting_polyhedron,
-                                         const unsigned int &frequency,
-                                         Gedim::MeshMatricesDAO &filter_mesh) const;
+    static void first_class_geodesic_polyhedron(const Gedim::GeometryUtilities::Polyhedron &starting_polyhedron,
+                                                const unsigned int &frequency,
+                                                Gedim::MeshMatricesDAO &filter_mesh);
 
     void second_class_geodesic_polyhedron(const Gedim::GeometryUtilities::Polyhedron &starting_polyhedron,
                                           const unsigned int &frequency,
@@ -251,7 +257,7 @@ class PlatonicSolid final
         return polyhedron;
     }
 
-    GeometryUtilities::Polyhedron tetrahedron() const
+    static inline GeometryUtilities::Polyhedron tetrahedron()
     {
         // choose coordinates on the unit sphere
         const double a = 1.0 / 3.0;
@@ -294,7 +300,7 @@ class PlatonicSolid final
         return polyhedron;
     }
 
-    GeometryUtilities::Polyhedron hexahedron() const
+    static inline GeometryUtilities::Polyhedron hexahedron()
     {
 
         // choose coordinates on the unit sphere
@@ -351,7 +357,7 @@ class PlatonicSolid final
         return polyhedron;
     }
 
-    Gedim::GeometryUtilities::Polyhedron octahedron() const
+    inline Gedim::GeometryUtilities::Polyhedron octahedron() const
     {
         const Gedim::GeometryUtilities::Polyhedron polyhedron = hexahedron();
         Gedim::GeometryUtilities::Polyhedron dual = dual_polyhedron(polyhedron);
@@ -359,7 +365,7 @@ class PlatonicSolid final
         return dual;
     }
 
-    Gedim::GeometryUtilities::Polyhedron icosahedron() const
+    static inline Gedim::GeometryUtilities::Polyhedron icosahedron()
     {
         Gedim::GeometryUtilities::Polyhedron polyhedron;
 
@@ -482,7 +488,7 @@ class PlatonicSolid final
         return polyhedron;
     }
 
-    Gedim::GeometryUtilities::Polyhedron dodecahedron() const
+    inline Gedim::GeometryUtilities::Polyhedron dodecahedron() const
     {
         const Gedim::GeometryUtilities::Polyhedron polyhedron = icosahedron();
         Gedim::GeometryUtilities::Polyhedron dual = dual_polyhedron(polyhedron);

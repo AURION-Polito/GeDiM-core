@@ -36,10 +36,10 @@ Gedim::GeometryUtilities::Polyhedron PlatonicSolid::dual_polyhedron(const Gedim:
 
     Gedim::MeshMatrices mesh_data;
     Gedim::MeshMatricesDAO mesh(mesh_data);
-    meshUtilities.Mesh3DFromPolyhedron(polyhedron.Vertices, polyhedron.Edges, polyhedron.Faces, vertexMarkers, edgeMarkers, faceMarkers, mesh);
+    Gedim::MeshUtilities::Mesh3DFromPolyhedron(polyhedron.Vertices, polyhedron.Edges, polyhedron.Faces, vertexMarkers, edgeMarkers, faceMarkers, mesh);
 
-    meshUtilities.ComputeCell0DCell2DNeighbours(mesh);
-    meshUtilities.ComputeCell1DCell2DNeighbours(mesh);
+    Gedim::MeshUtilities::ComputeCell0DCell2DNeighbours(mesh);
+    Gedim::MeshUtilities::ComputeCell1DCell2DNeighbours(mesh);
 
     // the new dual mesh
     Gedim::GeometryUtilities::Polyhedron dual;
@@ -93,7 +93,7 @@ Gedim::GeometryUtilities::Polyhedron PlatonicSolid::dual_polyhedron(const Gedim:
         faces[v] = face;
     }
 
-    Gedim::MeshUtilities::ComputeMesh2DCell1DsResult result = meshUtilities.ComputeMesh2DCell1Ds(dual.Vertices, faces);
+    Gedim::MeshUtilities::ComputeMesh2DCell1DsResult result = Gedim::MeshUtilities::ComputeMesh2DCell1Ds(dual.Vertices, faces);
 
     dual.Edges = result.Cell1Ds;
     dual.Faces = result.Cell2Ds;
@@ -103,7 +103,7 @@ Gedim::GeometryUtilities::Polyhedron PlatonicSolid::dual_polyhedron(const Gedim:
 
 void PlatonicSolid::first_class_geodesic_polyhedron(const GeometryUtilities::Polyhedron &starting_polyhedron,
                                                     const unsigned int &frequency,
-                                                    Gedim::MeshMatricesDAO &filter_mesh) const
+                                                    Gedim::MeshMatricesDAO &filter_mesh)
 {
 
     Output::Assert(frequency >= 1);
@@ -118,27 +118,27 @@ void PlatonicSolid::first_class_geodesic_polyhedron(const GeometryUtilities::Pol
 
     if (frequency == 1)
     {
-        meshUtilities.Mesh3DFromPolyhedron(starting_polyhedron.Vertices,
-                                           starting_polyhedron.Edges,
-                                           starting_polyhedron.Faces,
-                                           vertexMarkers,
-                                           edgeMarkers,
-                                           faceMarkers,
-                                           filter_mesh);
+        Gedim::MeshUtilities::Mesh3DFromPolyhedron(starting_polyhedron.Vertices,
+                                                   starting_polyhedron.Edges,
+                                                   starting_polyhedron.Faces,
+                                                   vertexMarkers,
+                                                   edgeMarkers,
+                                                   faceMarkers,
+                                                   filter_mesh);
         return;
     }
 
     Gedim::MeshMatrices mesh_data;
     Gedim::MeshMatricesDAO mesh(mesh_data);
-    meshUtilities.Mesh3DFromPolyhedron(starting_polyhedron.Vertices,
-                                       starting_polyhedron.Edges,
-                                       starting_polyhedron.Faces,
-                                       vertexMarkers,
-                                       edgeMarkers,
-                                       faceMarkers,
-                                       mesh);
+    Gedim::MeshUtilities::Mesh3DFromPolyhedron(starting_polyhedron.Vertices,
+                                               starting_polyhedron.Edges,
+                                               starting_polyhedron.Faces,
+                                               vertexMarkers,
+                                               edgeMarkers,
+                                               faceMarkers,
+                                               mesh);
 
-    meshUtilities.ComputeCell1DCell2DNeighbours(mesh);
+    Gedim::MeshUtilities::ComputeCell1DCell2DNeighbours(mesh);
 
     const Eigen::VectorXd abscissa = Eigen::VectorXd::LinSpaced(frequency + 1, 0.0, 1.0);
     const unsigned int numCell1Ds = mesh.Cell1DTotalNumber();
@@ -167,7 +167,7 @@ void PlatonicSolid::first_class_geodesic_polyhedron(const GeometryUtilities::Pol
 
         new_edges.col(frequency - 1) << id_vertices - 1, mesh.Cell1DEnd(e);
 
-        meshUtilities.SplitCell1D(e, new_edges, mesh);
+        Gedim::MeshUtilities::SplitCell1D(e, new_edges, mesh);
     }
 
     for (unsigned int f = 0; f < numCell2Ds; f++)
@@ -454,12 +454,12 @@ void PlatonicSolid::first_class_geodesic_polyhedron(const GeometryUtilities::Pol
             }
         }
 
-        meshUtilities.SplitCell2D(f, subCells, mesh);
+        Gedim::MeshUtilities::SplitCell2D(f, subCells, mesh);
     }
 
-    const auto filter_active_mesh = meshUtilities.FilterActiveMesh(mesh);
+    const auto filter_active_mesh = Gedim::MeshUtilities::FilterActiveMesh(mesh);
     const auto extract_mesh_data =
-        meshUtilities.ExtractMesh2D(filter_active_mesh.Cell0Ds, filter_active_mesh.Cell1Ds, filter_active_mesh.Cell2Ds, mesh, filter_mesh);
+        Gedim::MeshUtilities::ExtractMesh2D(filter_active_mesh.Cell0Ds, filter_active_mesh.Cell1Ds, filter_active_mesh.Cell2Ds, mesh, filter_mesh);
 
     filter_mesh.InitializeDimension(3);
 }
@@ -475,7 +475,7 @@ void PlatonicSolid::second_class_geodesic_polyhedron(const GeometryUtilities::Po
     Gedim::MeshMatricesDAO mesh_first_class(mesh_first_class_data);
     first_class_geodesic_polyhedron(starting_polyhedron, frequency, mesh_first_class);
 
-    meshUtilities.ComputeCell1DCell2DNeighbours(mesh_first_class);
+    Gedim::MeshUtilities::ComputeCell1DCell2DNeighbours(mesh_first_class);
 
     const unsigned int num_faces = mesh_first_class.Cell2DTotalNumber();
     const unsigned int num_edges = mesh_first_class.Cell1DTotalNumber();

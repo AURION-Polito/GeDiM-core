@@ -405,9 +405,348 @@ inline Eigen::Vector3d GradientAt(const Cube &cube, const std::array<double, 8> 
     return g;
 }
 // ***************************************************************************
-inline MeshUtilities::MarchingCubesResult::SurfaceTrianglesData CreateTriangles(const Gedim::GeometryUtilities &geometry_utilities,
-                                                                                const Gedim::MeshUtilities::IntersectMeshWithSurfaceResult &surface_intersections,
-                                                                                const Gedim::IMeshDAO &mesh)
+Gedim::MeshUtilities::IntersectMeshWithSurfaceResult IntersectMeshWithSurface(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                              const Eigen::VectorXd &cell0Ds_surface_value,
+                                                                              const Gedim::IMeshDAO &mesh,
+                                                                              std::vector<bool> &IA)
+{
+    Gedim::Utilities::Unused(geometry_utilities);
+    using SurfacePosition = Gedim::MeshUtilities::SurfacePositions;
+
+    Gedim::MeshUtilities::IntersectMeshWithSurfaceResult result;
+
+    result.cell0Ds_surface_point.resize(mesh.Cell0DTotalNumber());
+    result.cell1Ds_surface_point.resize(mesh.Cell1DTotalNumber());
+    IA.resize(mesh.Cell0DTotalNumber());
+
+    result.surface_intersection_points.reserve(mesh.Cell0DTotalNumber() + mesh.Cell1DTotalNumber());
+
+    for (unsigned int p = 0; p < mesh.Cell0DTotalNumber(); p++)
+    {
+        auto &cell0D_surface_data = result.cell0Ds_surface_point.at(p);
+        cell0D_surface_data.surface_value = cell0Ds_surface_value[p];
+        cell0D_surface_data.index = Gedim::MeshUtilities::None;
+
+        if (geometry_utilities.IsValuePositive(cell0D_surface_data.surface_value, geometry_utilities.Tolerance1D()))
+            cell0D_surface_data.surface_position = SurfacePosition::Positive;
+        else if (geometry_utilities.IsValueZero(cell0D_surface_data.surface_value, geometry_utilities.Tolerance1D()))
+            cell0D_surface_data.surface_position = SurfacePosition::OnSurface;
+        else if (geometry_utilities.IsValueNegative(cell0D_surface_data.surface_value, geometry_utilities.Tolerance1D()))
+            cell0D_surface_data.surface_position = SurfacePosition::Negative;
+        else
+            throw std::runtime_error("unknown cell0D position");
+
+        switch (cell0D_surface_data.surface_position)
+        {
+        case SurfacePosition::OnSurface: {
+            cell0D_surface_data.index = result.surface_intersection_points.size();
+            result.surface_intersection_points.push_back(
+                {mesh.Cell0DCoordinates(p), Gedim::MeshUtilities::IntersectMeshWithSurfaceResult::SurfacePointData::Types::Vertex, p, 0.0});
+
+            IA[p] = false;
+        }
+        break;
+        case SurfacePosition::Positive:
+            IA[p] = true;
+            break;
+        case SurfacePosition::Negative:
+            IA[p] = false;
+            break;
+        default:
+            throw std::runtime_error("Position not managed");
+        }
+    }
+
+    for (unsigned int e = 0; e < mesh.Cell1DTotalNumber(); ++e)
+    {
+        auto &cell1D_surface_data = result.cell1Ds_surface_point.at(e);
+        cell1D_surface_data.surface_value = 0.0;
+        cell1D_surface_data.index = Gedim::MeshUtilities::None;
+
+        const auto origin_id = mesh.Cell1DOrigin(e);
+        const auto end_id = mesh.Cell1DEnd(e);
+
+        const auto origin_coordinate = mesh.Cell1DOriginCoordinates(e);
+        const auto end_coordinate = mesh.Cell1DEndCoordinates(e);
+
+        const auto origin_surface_position = result.cell0Ds_surface_point.at(origin_id);
+        const auto end_surface_position = result.cell0Ds_surface_point.at(end_id);
+
+        switch (origin_surface_position.surface_position)
+        {
+        case SurfacePosition::OnSurface: {
+            switch (end_surface_position.surface_position)
+            {
+            case SurfacePosition::OnSurface: {
+                cell1D_surface_data.surface_position = SurfacePosition::OnSurface;
+            }
+                continue;
+            case SurfacePosition::Positive:
+            case SurfacePosition::Negative: {
+                cell1D_surface_data.surface_position = end_surface_position.surface_position;
+            }
+                continue;
+            default:
+                throw std::runtime_error("Position not managed");
+            }
+        }
+        break;
+        case SurfacePosition::Positive:
+        case SurfacePosition::Negative: {
+            switch (end_surface_position.surface_position)
+            {
+            case SurfacePosition::OnSurface: {
+                cell1D_surface_data.surface_position = origin_surface_position.surface_position;
+            }
+                continue;
+            case SurfacePosition::Positive:
+            case SurfacePosition::Negative:
+                break;
+            default:
+                throw std::runtime_error("Position not managed");
+            }
+        }
+        break;
+        default:
+            throw std::runtime_error("Position not managed");
+        }
+
+        if (IA[origin_id] != IA[end_id])
+        {
+            const double origin_surface_value = cell0Ds_surface_value[origin_id];
+            const double end_surface_value = cell0Ds_surface_value[end_id];
+
+            const double curvilinear_coordinate = end_surface_value / (end_surface_value - origin_surface_value);
+            const Eigen::Vector3d intersection = end_coordinate - curvilinear_coordinate * (end_coordinate - origin_coordinate);
+
+            cell1D_surface_data.index = result.surface_intersection_points.size();
+            cell1D_surface_data.surface_position = SurfacePosition::OnSurface;
+            result.surface_intersection_points.push_back(
+                {intersection, Gedim::MeshUtilities::IntersectMeshWithSurfaceResult::SurfacePointData::Types::Edge, e, curvilinear_coordinate});
+        }
+        else
+            cell1D_surface_data.surface_position = origin_surface_position.surface_position;
+    }
+
+    result.surface_intersection_points.shrink_to_fit();
+
+    return result;
+}
+// ***************************************************************************
+void CreateIsoPolygons(const Gedim::GeometryUtilities &geometry_utilities,
+                       const Gedim::IMeshDAO &mesh,
+                       const std::vector<bool> &IA,
+                       const Gedim::MeshUtilities::IntersectMeshWithSurfaceResult &surface_intersections,
+                       std::vector<std::vector<std::vector<unsigned int>>> &IPVINT,
+                       std::vector<std::vector<std::vector<bool>>> &IPVINT_KEY,
+                       std::vector<std::vector<std::vector<unsigned int>>> &IPVISO)
+{
+    IPVINT.resize(mesh.Cell3DTotalNumber());
+    IPVINT_KEY.resize(mesh.Cell3DTotalNumber());
+    for (unsigned int c3D = 0; c3D < mesh.Cell3DTotalNumber(); c3D++)
+    {
+        Eigen::Vector3d point_inside = geometry_utilities.PolyhedronBarycenter(mesh.Cell3DVerticesCoordinates(c3D));
+        const unsigned int num_faces = mesh.Cell3DNumberFaces(c3D);
+        IPVINT[c3D].resize(num_faces);
+        IPVINT_KEY[c3D].resize(num_faces);
+        for (unsigned int j = 0; j < num_faces; j++)
+        {
+            const unsigned int id_face = mesh.Cell3DFace(c3D, j);
+            const unsigned int num_vertices = mesh.Cell2DNumberVertices(id_face);
+
+            const Eigen::Vector3d face_normal = geometry_utilities.PolygonNormal(mesh.Cell2DVerticesCoordinates(id_face));
+            const Eigen::Vector3d other = point_inside - mesh.Cell2DVertexCoordinates(id_face, 0);
+            const bool orientation =
+                geometry_utilities.IsValueLower(face_normal.dot(other), 0.0, geometry_utilities.Tolerance1D());
+
+            if (orientation)
+            {
+                for (unsigned int e = 0; e < num_vertices; e++)
+                {
+                    const unsigned int v = mesh.Cell2DVertex(id_face, e);
+                    const unsigned int v_next = mesh.Cell2DVertex(id_face, (e + 1) % num_vertices);
+                    if (IA[v] != IA[v_next])
+                    {
+                        if (surface_intersections.cell1Ds_surface_point[mesh.Cell2DEdge(id_face, e)].index != Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index =
+                                surface_intersections.cell1Ds_surface_point[mesh.Cell2DEdge(id_face, e)].index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                        else if (surface_intersections.cell0Ds_surface_point[v].index != Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index = surface_intersections.cell0Ds_surface_point[v].index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                        else if (surface_intersections.cell0Ds_surface_point[v_next].index != Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index = surface_intersections.cell0Ds_surface_point[v_next].index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (unsigned int e = 0; e < num_vertices; e++)
+                {
+                    unsigned int v;
+                    unsigned int v_next;
+                    if (e == 0)
+                    {
+                        v = mesh.Cell2DVertex(id_face, 0);
+                        v_next = mesh.Cell2DVertex(id_face, num_vertices - 1);
+                    }
+                    else
+                    {
+                        v = mesh.Cell2DVertex(id_face, num_vertices - e);
+                        v_next = mesh.Cell2DVertex(id_face, num_vertices - e - 1);
+                    }
+                    if (IA[v] != IA[v_next])
+                    {
+                        if (surface_intersections.cell1Ds_surface_point[mesh.Cell2DEdge(id_face, num_vertices - e - 1)].index !=
+                            Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index =
+                                surface_intersections
+                                    .cell1Ds_surface_point[mesh.Cell2DEdge(id_face, num_vertices - e - 1)]
+                                    .index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                        else if (surface_intersections.cell0Ds_surface_point[v].index != Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index = surface_intersections.cell0Ds_surface_point[v].index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                        else if (surface_intersections.cell0Ds_surface_point[v_next].index != Gedim::MeshUtilities::None)
+                        {
+                            const unsigned int phi_vertex_index = surface_intersections.cell0Ds_surface_point[v_next].index;
+                            IPVINT[c3D][j].push_back(phi_vertex_index);
+                            IPVINT_KEY[c3D][j].push_back(IA[v_next]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    IPVISO.resize(mesh.Cell3DTotalNumber());
+    for (unsigned int c3D = 0; c3D < mesh.Cell3DTotalNumber(); c3D++)
+    {
+        std::vector<unsigned int> list_phi;
+        std::vector<std::pair<unsigned int, unsigned int>> list_phi_values;
+
+        for (unsigned int f = 0; f < mesh.Cell3DNumberFaces(c3D); f++)
+        {
+            for (unsigned int i = 0; i < IPVINT_KEY[c3D][f].size(); i++)
+            {
+                if (IPVINT_KEY[c3D][f][i])
+                {
+                    list_phi.push_back(IPVINT[c3D][f][i]);
+                    list_phi_values.push_back({f, i});
+                }
+            }
+        }
+
+        std::vector<bool> list_phi_active(list_phi.size(), true);
+        unsigned int number_active = list_phi.size();
+        while (number_active > 0)
+        {
+            unsigned int i_phi = 0;
+            while (!list_phi_active[i_phi])
+            {
+                i_phi++;
+            }
+
+            unsigned int ik = 0;
+            std::vector<unsigned int> local_iso;
+            local_iso.push_back(list_phi[i_phi]);
+            list_phi_active[i_phi] = false;
+            number_active--;
+
+            unsigned int j = list_phi_values[i_phi].first;
+            unsigned int i_first = list_phi_values[i_phi].second;
+            unsigned int i_first_prev = i_first == 0 ? IPVINT_KEY[c3D][j].size() - 1 : i_first - 1;
+            while (local_iso[0] != IPVINT[c3D][j][i_first_prev])
+            {
+                ik++;
+                local_iso.push_back(IPVINT[c3D][j][i_first_prev]);
+                const unsigned int phi = local_iso[ik];
+                i_phi = 0;
+                while (!list_phi_active[i_phi] || list_phi[i_phi] != phi)
+                    i_phi++;
+
+                list_phi_active[i_phi] = false;
+                number_active--;
+
+                j = list_phi_values[i_phi].first;
+                i_first = list_phi_values[i_phi].second;
+                i_first_prev = i_first == 0 ? IPVINT_KEY[c3D][j].size() - 1 : i_first - 1;
+            }
+
+            if (local_iso.size() > 2)
+                IPVISO[c3D].push_back(local_iso);
+        }
+    }
+}
+// ***************************************************************************
+Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData SubTriangulateIsoPolygons(
+    const Gedim::GeometryUtilities &geometry_utilities,
+    const Gedim::MeshUtilities::IntersectMeshWithSurfaceResult &surface_intersections,
+    const std::vector<std::vector<std::vector<unsigned int>>> &IPVISO,
+    const Gedim::IMeshDAO &mesh)
+{
+    Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData result;
+    result.cell3Ds_surface_triangles.resize(mesh.Cell3DTotalNumber());
+    result.surface_triangles.reserve(5 * mesh.Cell3DTotalNumber());
+
+    for (unsigned int c3D = 0; c3D < mesh.Cell3DTotalNumber(); c3D++)
+    {
+        for (unsigned int j = 0; j < IPVISO[c3D].size(); j++)
+        {
+            const unsigned int num_points = IPVISO[c3D][j].size();
+            if (num_points == 3)
+            {
+                result.cell3Ds_surface_triangles[c3D].push_back(result.surface_triangles.size());
+                Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData::TriangleData data;
+                data.cell3D_id = c3D;
+                data.indices = {IPVISO[c3D][j][0], IPVISO[c3D][j][1], IPVISO[c3D][j][2]};
+                result.surface_triangles.push_back(data);
+            }
+            else
+            {
+                Eigen::MatrixXd coordinates = Eigen::MatrixXd::Zero(3, num_points);
+                for (unsigned int v = 0; v < num_points; v++)
+                    coordinates.col(v) = surface_intersections.surface_intersection_points.at(IPVISO[c3D][j][v]).coordinate;
+
+                std::vector<unsigned int> triangles_list = geometry_utilities.Polygon3DTriangulationByEarClipping(coordinates);
+
+                const unsigned int num_triangles = triangles_list.size() / 3;
+                for (unsigned int t = 0; t < num_triangles; t++)
+                {
+                    result.cell3Ds_surface_triangles[c3D].push_back(result.surface_triangles.size());
+                    Gedim::MeshUtilities::MarchingCubesResult::SurfaceTrianglesData::TriangleData data;
+                    data.cell3D_id = c3D;
+                    data.indices = {IPVISO[c3D][j][triangles_list[3 * t]],
+                                    IPVISO[c3D][j][triangles_list[3 * t + 1]],
+                                    IPVISO[c3D][j][triangles_list[3 * t + 2]]};
+                    result.surface_triangles.push_back(data);
+                }
+            }
+        }
+    }
+
+    return result;
+}
+// ***************************************************************************
+MeshUtilities::MarchingCubesResult::SurfaceTrianglesData CreateTriangles(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                         const Gedim::MeshUtilities::IntersectMeshWithSurfaceResult &surface_intersections,
+                                                                         const Gedim::IMeshDAO &mesh)
 {
     using Position = Gedim::MeshUtilities::SurfacePositions;
 
@@ -658,6 +997,30 @@ Gedim::MeshUtilities::MarchingCubesResult Gedim::MeshUtilities::MarchingCubes(
     result.surface_intersections = IntersectMeshWithSurface(geometry_utilities, surface_implicit_equation, mesh);
 
     result.surface_triangles = CreateTriangles(geometry_utilities, result.surface_intersections, mesh);
+
+    result.surface_segments = CreateSegments(result.surface_intersections, result.surface_triangles, mesh);
+
+    return result;
+}
+// ***************************************************************************
+Gedim::MeshUtilities::MarchingPolyhedraResult Gedim::MeshUtilities::MarchingPolyhedra(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                      const Eigen::VectorXd &cell0Ds_surface_values,
+                                                                                      const Gedim::IMeshDAO &mesh)
+{
+    Gedim::MeshUtilities::MarchingPolyhedraResult result;
+
+    result.surface_intersections =
+        Gedim::IntersectMeshWithSurface(geometry_utilities, cell0Ds_surface_values, mesh, result.IA);
+
+    Gedim::CreateIsoPolygons(geometry_utilities,
+                             mesh,
+                             result.IA,
+                             result.surface_intersections,
+                             result.IPVINT,
+                             result.IPVINT_KEY,
+                             result.IPVISO);
+
+    result.surface_triangles = SubTriangulateIsoPolygons(geometry_utilities, result.surface_intersections, result.IPVISO, mesh);
 
     result.surface_segments = CreateSegments(result.surface_intersections, result.surface_triangles, mesh);
 
