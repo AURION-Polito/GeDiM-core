@@ -14,8 +14,8 @@
 
 namespace Gedim
 {
-  // ***************************************************************************
-  GeometryUtilities::IntersectionPolyhedronLineResult GeometryUtilities::IntersectionPolyhedronSegment(
+// ***************************************************************************
+GeometryUtilities::IntersectionPolyhedronLineResult GeometryUtilities::IntersectionPolyhedronSegment(
     const Eigen::MatrixXd &polyhedronVertices,
     const Eigen::MatrixXi &polyhedronEdges,
     const std::vector<Eigen::MatrixXi> &polyhedronFaces,
@@ -32,16 +32,12 @@ namespace Gedim
 
     for (unsigned int i = 0; i < numIntersLine; i++)
     {
-        const auto& line_intersection = polyhedronLineIntersections.LineIntersections.at(i);
+        const auto &line_intersection = polyhedronLineIntersections.LineIntersections.at(i);
 
-        if ((CompareValues(line_intersection.CurvilinearCoordinate, 1.0, Tolerance1D()) ==
-                 CompareTypes::FirstBeforeSecond ||
-             CompareValues(line_intersection.CurvilinearCoordinate, 1.0, Tolerance1D()) ==
-                 CompareTypes::Coincident) &&
-            (CompareValues(line_intersection.CurvilinearCoordinate, 0.0, Tolerance1D()) ==
-                 CompareTypes::SecondBeforeFirst ||
-             CompareValues(line_intersection.CurvilinearCoordinate, 0.0, Tolerance1D()) ==
-                 CompareTypes::Coincident))
+        if ((CompareValues(line_intersection.CurvilinearCoordinate, 1.0, Tolerance1D()) == CompareTypes::FirstBeforeSecond ||
+             CompareValues(line_intersection.CurvilinearCoordinate, 1.0, Tolerance1D()) == CompareTypes::Coincident) &&
+            (CompareValues(line_intersection.CurvilinearCoordinate, 0.0, Tolerance1D()) == CompareTypes::SecondBeforeFirst ||
+             CompareValues(line_intersection.CurvilinearCoordinate, 0.0, Tolerance1D()) == CompareTypes::Coincident))
         {
             Gedim::GeometryUtilities::IntersectionPolyhedronLineResult::LineIntersection segment_intersection;
 
@@ -50,24 +46,21 @@ namespace Gedim
             const unsigned int polIndex = line_intersection.PolyhedronIndex;
             segment_intersection.PolyhedronIndex = polIndex;
 
-            if (segment_intersection.PolyhedronType ==
-                IntersectionPolyhedronLineResult::LineIntersection::Types::OnVertex)
+            if (segment_intersection.PolyhedronType == IntersectionPolyhedronLineResult::LineIntersection::Types::OnVertex)
             {
                 result.PolyhedronVertexIntersections[polIndex].Type =
                     IntersectionPolyhedronLineResult::PolyhedronVertexIntersection::Types::Intersection;
                 result.PolyhedronVertexIntersections[polIndex].LineIntersectionIndex = result.LineIntersections.size();
             }
-            else if (segment_intersection.PolyhedronType ==
-                     IntersectionPolyhedronLineResult::LineIntersection::Types::OnEdge)
+            else if (segment_intersection.PolyhedronType == IntersectionPolyhedronLineResult::LineIntersection::Types::OnEdge)
             {
-              const auto original_edge_intersection = polyhedronLineIntersections.PolyhedronEdgeIntersections.at(polIndex);
+                const auto original_edge_intersection = polyhedronLineIntersections.PolyhedronEdgeIntersections.at(polIndex);
                 result.PolyhedronEdgeIntersections[polIndex].Type = original_edge_intersection.Type;
                 result.PolyhedronEdgeIntersections[polIndex].LineIntersectionIndex = result.LineIntersections.size();
             }
-            else if (segment_intersection.PolyhedronType ==
-                     IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace)
+            else if (segment_intersection.PolyhedronType == IntersectionPolyhedronLineResult::LineIntersection::Types::OnFace)
             {
-              const auto original_face_intersection = polyhedronLineIntersections.PolyhedronFaceIntersections.at(polIndex);
+                const auto original_face_intersection = polyhedronLineIntersections.PolyhedronFaceIntersections.at(polIndex);
                 result.PolyhedronFaceIntersections[polIndex].Type = original_face_intersection.Type;
                 result.PolyhedronFaceIntersections[polIndex].LineIntersectionIndex = result.LineIntersections.size();
             }
@@ -80,9 +73,8 @@ namespace Gedim
 
     if (result.LineIntersections.size() == 0)
         result.Type = IntersectionPolyhedronLineResult::Types::None;
-    else if (result.LineIntersections.size() == 1 &&
-             result.LineIntersections.size() == numIntersLine)
-      result.Type = polyhedronLineIntersections.Type;
+    else if (result.LineIntersections.size() == 1 && result.LineIntersections.size() == numIntersLine)
+        result.Type = polyhedronLineIntersections.Type;
     else if (result.LineIntersections.size() == 1)
         result.Type = IntersectionPolyhedronLineResult::Types::OneIntersection;
     else if (result.LineIntersections.size() == 2)

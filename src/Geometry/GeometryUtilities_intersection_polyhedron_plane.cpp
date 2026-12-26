@@ -241,8 +241,9 @@ GeometryUtilities::IntersectionPolyhedronPlaneResult GeometryUtilities::Intersec
 
             std::vector<unsigned int> convexHull = ConvexHull(convexHull2DPoints);
             Output::Assert(convexHull.size() == numIntersions);
-            std::vector<GeometryUtilities::IntersectionPolyhedronPlaneResult::Intersection> intersections(intersectionsList.begin(),
-                                                                                                     intersectionsList.end());
+            std::vector<GeometryUtilities::IntersectionPolyhedronPlaneResult::Intersection> intersections(
+                intersectionsList.begin(),
+                intersectionsList.end());
 
             result.Intersections.resize(numIntersions);
             result.IntersectionCoordinates.resize(3, numIntersions);
