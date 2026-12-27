@@ -420,7 +420,7 @@ Gedim::Algorithms::FastMarchingMethod::FastMarchingMethodConfig create_configura
                 continue;
             }
 
-            if (geometry_utilities.IsValueLowerOrEqual(borders_distance.at(v), ball_radius, geometry_utilities.Tolerance1D()))
+            if (geometry_utilities.IsValueLower(borders_distance.at(v), ball_radius, geometry_utilities.Tolerance1D()))
             {
                 initial_condition_v.type = vertex_initialization_types::Unreachable;
                 initial_condition_v.initial_time = infty;
