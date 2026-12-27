@@ -428,8 +428,9 @@ class GeometryUtilities final
             enum struct Types
             {
                 Unknown = 0,
-                Intersection = 1,
-                NoIntersection = 2
+                SingleIntersection = 1,
+                MultipleIntersection = 2,
+                NoIntersection = 3
             };
 
             Gedim::GeometryUtilities::IntersectionPolyhedronLineResult::PolyhedronFaceIntersection::Types Type =
@@ -442,8 +443,9 @@ class GeometryUtilities final
             enum struct Types
             {
                 Unknown = 0,
-                Intersection = 1,
-                NoIntersection = 2
+                SingleIntersection = 1,
+                MultipleIntersection = 2,
+                NoIntersection = 3
             };
 
             Gedim::GeometryUtilities::IntersectionPolyhedronLineResult::PolyhedronEdgeIntersection::Types Type =
@@ -1338,12 +1340,14 @@ class GeometryUtilities final
     /// \param lineTangent the line tangent
     /// \param lineOrigin the line origin
     /// \return the intersection result
-    /// \warning NOT TESTED PROPERLY
     IntersectionPolyhedronLineResult IntersectionPolyhedronLine(const Eigen::MatrixXd &polyhedronVertices,
                                                                 const Eigen::MatrixXi &polyhedronEdges,
                                                                 const std::vector<Eigen::MatrixXi> &polyhedronFaces,
+                                                                const std::vector<Eigen::MatrixXd> &polyhedronFaceRotatedVertices,
                                                                 const std::vector<Eigen::Vector3d> &polyhedronFaceNormals,
                                                                 const std::vector<bool> &polyhedronFaceNormalDirections,
+                                                                const std::vector<Eigen::Vector3d> &polyhedronFaceTranslations,
+                                                                const std::vector<Eigen::Matrix3d> &polyhedronFaceRotationMatrices,
                                                                 const Eigen::Vector3d &lineTangent,
                                                                 const Eigen::Vector3d &lineOrigin) const;
 
@@ -1356,14 +1360,10 @@ class GeometryUtilities final
     /// \param segmentTangent the segment tangent
     /// \param polyhedronLineIntersections the intersection between the polyhedron and the line of the segment
     /// \return the intersection result
-    /// /// \warning NOT TESTED PROPERLY
     Gedim::GeometryUtilities::IntersectionPolyhedronLineResult IntersectionPolyhedronSegment(
         const Eigen::MatrixXd &polyhedronVertices,
         const Eigen::MatrixXi &polyhedronEdges,
         const std::vector<Eigen::MatrixXi> &polyhedronFaces,
-        const Eigen::Vector3d &segmentOrigin,
-        const Eigen::Vector3d &segmentEnd,
-        const Eigen::Vector3d &segmentTangent,
         const IntersectionPolyhedronLineResult &polyhedronLineIntersections) const;
 
     /// \brief Intersection between a collectio of Polyhedrons and a segment
@@ -1373,13 +1373,15 @@ class GeometryUtilities final
     /// \param segmentEnd the segment end
     /// \param segmentTangent the segment tangent
     /// \return the intersection result
-    /// \warning NOT TESTED PROPERLY
     Gedim::GeometryUtilities::IntersectionPolyhedronsSegmentResult IntersectionPolyhedronsSegment(
         const std::vector<Polyhedron> &polyhedrons,
-        const std::vector<std::vector<Eigen::Vector3d>> &polyhedronFaceNormals,
-        const std::vector<std::vector<bool>> &polyhedronFaceNormalDirections,
+        const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceVertices,
+        const std::vector<std::vector<Eigen::MatrixXd>> &polyhedronsFaceRotatedVertices,
+        const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceNormals,
+        const std::vector<std::vector<bool>> &polyhedronsFaceNormalDirections,
+        const std::vector<std::vector<Eigen::Vector3d>> &polyhedronsFaceTranslations,
+        const std::vector<std::vector<Eigen::Matrix3d>> &polyhedronsFaceRotationMatrices,
         const Eigen::Vector3d &segmentOrigin,
-        const Eigen::Vector3d &segmentEnd,
         const Eigen::Vector3d &segmentTangent) const;
 
     /// \brief Check if point is inside a polygon
