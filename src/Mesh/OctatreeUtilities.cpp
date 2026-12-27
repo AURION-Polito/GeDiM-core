@@ -129,6 +129,32 @@ void extends_cell2Ds(const Gedim::OctatreeUtilities::Octatree &data,
     }
 }
 // ***************************************************************************
+void extends_edges_cell3Ds(const Gedim::OctatreeUtilities::Octatree &data, const unsigned int &root_edge, std::set<unsigned int> &extended_edges)
+{
+    if (!data.cell1Ds[root_edge].cut)
+    {
+        extended_edges.insert(root_edge);
+        return;
+    }
+
+    extends_edges_cell3Ds(data, data.cell1Ds[root_edge].children[0], extended_edges);
+    extends_edges_cell3Ds(data, data.cell1Ds[root_edge].children[1], extended_edges);
+}
+// ***************************************************************************
+void extends_faces_cell3Ds(const Gedim::OctatreeUtilities::Octatree &data, const unsigned int &root_face, std::set<unsigned int> &extended_faces)
+{
+    if (!data.cell2Ds[root_face].cut)
+    {
+        extended_faces.insert(root_face);
+        return;
+    }
+
+    extends_faces_cell3Ds(data, data.cell2Ds[root_face].children[0], extended_faces);
+    extends_faces_cell3Ds(data, data.cell2Ds[root_face].children[1], extended_faces);
+    extends_faces_cell3Ds(data, data.cell2Ds[root_face].children[2], extended_faces);
+    extends_faces_cell3Ds(data, data.cell2Ds[root_face].children[3], extended_faces);
+}
+// ***************************************************************************
 void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                          std::vector<unsigned int> &ids_to_refine,
                          Gedim::MeshMatrices &mesh_data,
@@ -422,6 +448,7 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                     for (unsigned int v = 0; v < 4; v++)
                         coordinates.col(v) << mesh.Cell0DCoordinates(newCell2Ds[j].vertices[v]);
 
+                    newCell2Ds[j].father = id_face;
                     newCell2Ds[j].level = level_child;
                     newCell2Ds[j].barycenter = geometry_utilities.PolygonBarycenter(coordinates);
                     data.cell2Ds.push_back(newCell2Ds[j]);
@@ -462,6 +489,21 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                     if (neigh_3D[n3D] == id_to_refine)
                         continue;
 
+                    const unsigned int local_face_id = mesh.Cell3DFindFace(neigh_3D[n3D], id_face);
+                    unsigned int father_id = mesh.Cell3DFace(neigh_3D[n3D], local_face_id);
+                    unsigned int level_cell = data.cell2Ds[father_id].level;
+
+                    while (father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(0) &&
+                           father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(1) &&
+                           father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(2) &&
+                           father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(3) &&
+                           father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(4) &&
+                           father_id != data.cell3Ds[neigh_3D[n3D]].faces.at(5))
+                    {
+                        father_id = data.cell2Ds[father_id].father;
+                        level_cell = data.cell2Ds[father_id].level;
+                    }
+
                     std::vector<unsigned int> vertices_new = mesh.Cell3DVertices(neigh_3D[n3D]);
                     vertices_new.push_back(barycenter_id[f]);
                     std::vector<unsigned int> edges_new = {internal_face_edges[f][0],
@@ -485,6 +527,12 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                     mesh.Cell3DAddEdges(neigh_3D[n3D], edges_new);
                     mesh.Cell3DAddVertices(neigh_3D[n3D], vertices_new);
                     mesh.Cell3DAddFaces(neigh_3D[n3D], faces_new);
+
+                    if (level_child - level_cell > data.gap)
+                    {
+                        num_cells_to_refine++;
+                        ids_to_refine.push_back(neigh_3D[n3D]);
+                    }
                 }
             }
             else
@@ -548,6 +596,27 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                                                   internal_point_id,
                                                   barycenter_id[adiacent_faces[1]]};
 
+            std::vector<unsigned int> new_vertices;
+            std::vector<unsigned int> new_edges;
+            {
+                std::list<unsigned int> extended_vertices;
+                std::list<unsigned int> extended_edges;
+
+                for (unsigned int v = 0; v < 4; v++)
+                    extends_cell2Ds(data, mesh, edges[v], vertices[v], extended_vertices, extended_edges);
+
+                new_vertices.resize(extended_vertices.size());
+                new_edges.resize(extended_edges.size());
+
+                unsigned int v = 0;
+                for (unsigned int v_id : extended_vertices)
+                    new_vertices[v++] = v_id;
+
+                unsigned int e = 0;
+                for (unsigned int e_id : extended_edges)
+                    new_edges[e++] = e_id;
+            }
+
             if (barycenters_to_face.find({barycenter_id[adiacent_faces[0]], barycenter_id[adiacent_faces[1]]}) ==
                     barycenters_to_face.end() &&
                 barycenters_to_face.find({barycenter_id[adiacent_faces[1]], barycenter_id[adiacent_faces[0]]}) ==
@@ -555,8 +624,8 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                 barycenters_to_face[{barycenter_id[adiacent_faces[0]], barycenter_id[adiacent_faces[1]]}] = i;
 
             internal_faces[i] = mesh.Cell2DAppend(1);
-            mesh.Cell2DAddVertices(internal_faces[i], vertices);
-            mesh.Cell2DAddEdges(internal_faces[i], edges);
+            mesh.Cell2DAddVertices(internal_faces[i], new_vertices);
+            mesh.Cell2DAddEdges(internal_faces[i], new_edges);
             mesh.Cell2DSetState(internal_faces[i], true);
             mesh.Cell2DSetMarker(internal_faces[i], 0);
             cell2D_neigh_3D.insert({internal_faces[i], {}});
@@ -597,21 +666,17 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
 
             for (unsigned int i = 0; i < v.second.size(); i++)
             {
-                unsigned int face_id = v.second[i];
-                for (unsigned int j = 0; j < mesh.Cell2DNumberVertices(face_id); j++)
-                    cell3D_vertex.insert(mesh.Cell2DVertex(face_id, j));
+                const unsigned int face_id = v.second[i];
 
-                for (unsigned int j = 0; j < mesh.Cell2DNumberEdges(face_id); j++)
-                    cell3D_edge.insert(mesh.Cell2DEdge(face_id, j));
+                extends_faces_cell3Ds(data, face_id, cell3D_face);
 
-                for (unsigned int j = 0; j < 8; j++)
+                for (unsigned int j = 0; j < 4; j++)
                     cell3D_vertex_red.insert(data.cell2Ds[face_id].vertices[j]);
 
-                for (unsigned int j = 0; j < 12; j++)
+                for (unsigned int j = 0; j < 4; j++)
                     cell3D_edge_red.insert(data.cell2Ds[face_id].edges[j]);
 
                 cell3D_face_red.insert(face_id);
-                cell3D_face.insert(face_id);
                 local_barycenters.push_back(data.cell2Ds[face_id].vertices[2]);
             }
 
@@ -632,22 +697,25 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                     else
                         throw std::runtime_error("not valid configuration");
 
-                    for (unsigned int j = 0; j < mesh.Cell2DNumberVertices(face_id); j++)
-                        cell3D_vertex.insert(mesh.Cell2DVertex(face_id, j));
-
-                    for (unsigned int j = 0; j < mesh.Cell2DNumberEdges(face_id); j++)
-                        cell3D_edge.insert(mesh.Cell2DEdge(face_id, j));
-
-                    for (unsigned int j = 0; j < 8; j++)
+                    for (unsigned int j = 0; j < 4; j++)
                         cell3D_vertex_red.insert(data.cell2Ds[face_id].vertices[j]);
 
-                    for (unsigned int j = 0; j < 12; j++)
+                    for (unsigned int j = 0; j < 4; j++)
                         cell3D_edge_red.insert(data.cell2Ds[face_id].edges[j]);
 
                     cell3D_face_red.insert(face_id);
                     cell3D_face.insert(face_id);
                     cell2D_neigh_3D[face_id].insert(data.cell3Ds.size());
                 }
+            }
+
+            for (unsigned int face_id : cell3D_face)
+            {
+                for (unsigned int j = 0; j < mesh.Cell2DNumberVertices(face_id); j++)
+                    cell3D_vertex.insert(mesh.Cell2DVertex(face_id, j));
+
+                for (unsigned int j = 0; j < mesh.Cell2DNumberEdges(face_id); j++)
+                    cell3D_edge.insert(mesh.Cell2DEdge(face_id, j));
             }
 
             cell3D_faces[c].resize(cell3D_face.size());
@@ -676,7 +744,7 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
 
             i = 0;
             Eigen::MatrixXd coordinates = Eigen::MatrixXd::Zero(3, 8);
-            for (const auto val : cell3D_vertex)
+            for (const auto val : cell3D_vertex_red)
             {
                 cell3d.vertices[i] = val;
                 coordinates.col(i) = mesh.Cell0DCoordinates(val);
@@ -685,7 +753,7 @@ void octatree_refinement(const Gedim::GeometryUtilities geometry_utilities,
             cell3d.barycenter = geometry_utilities.PolyhedronBarycenter(coordinates);
 
             i = 0;
-            for (const auto val : cell3D_edge)
+            for (const auto val : cell3D_edge_red)
                 cell3d.edges[i++] = val;
 
             data.cell3Ds.push_back(cell3d);

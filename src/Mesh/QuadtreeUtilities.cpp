@@ -168,7 +168,6 @@ void quadtree_refinement(const Gedim::GeometryUtilities geometry_utilities,
                         continue;
 
                     const unsigned int local_edge_id = mesh.Cell2DFindEdge(neigh_id, edge_id);
-
                     unsigned int father_id = mesh.Cell2DEdge(neigh_id, local_edge_id);
                     unsigned int level_cell = data.cell1Ds[father_id].level;
 
