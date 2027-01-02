@@ -12,7 +12,9 @@
 #ifndef __GEDIM_MPIPARALLELENVIRONMENT_H
 #define __GEDIM_MPIPARALLELENVIRONMENT_H
 
+#include "Gedim_Macro.hpp"
 #include "IMpiProcess.hpp"
+#include "mpi.h"
 #include <memory>
 
 namespace Gedim
