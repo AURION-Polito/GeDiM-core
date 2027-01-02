@@ -14,7 +14,11 @@
 
 #include "Gedim_Macro.hpp"
 #include "IMpiProcess.hpp"
+
+#if USE_MPI == 1
 #include "mpi.h"
+#endif
+
 #include <memory>
 
 namespace Gedim
