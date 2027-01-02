@@ -919,10 +919,10 @@ double Profiler::GetTime(const string &nameTime, const bool &localTime)
 double Profiler::GetTime()
 {
 #if USE_MPI == 1
-    return MPI::Wtime();
+    return MPI_Wtime();
 #elif USE_MPI == 0
     return clock();
-#endif // USE_MPI
+#endif
 }
 // ***************************************************************************
 void Profiler::Sleep(const unsigned int &milliseconds)
@@ -945,12 +945,12 @@ void Profiler::StartTime(const string &nameTime)
     map<string, double>::iterator localTimeFound = localTimes.find(nameTime);
 
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Barrier();
-    time = MPI::Wtime();
-    MPI::COMM_WORLD.Bcast(&time, 1, MPI::DOUBLE, 0);
+    MPI_Barrier(MPI_COMM_WORLD);
+    time = MPI_Wtime();
+    MPI_Bcast(&time, 1, MPI_DOUBLE, 0, MPI_COMM_WORLD);
 #elif USE_MPI == 0
     time = clock();
-#endif // USE_MPI
+#endif
 
     if (timeFound != times.end())
         timeFound->second = time;
@@ -987,12 +987,12 @@ void Profiler::SplitTime(const string &nameTime, double &globalTime, double &loc
     double endTime = 0.0, localEndTime = 0.0;
 
 #if USE_MPI == 1
-    localEndTime = MPI::Wtime();
-    MPI::COMM_WORLD.Allreduce(&localEndTime, &endTime, 1, MPI::DOUBLE, MPI::MAX);
+    localEndTime = MPI_Wtime();
+    MPI_Allreduce(&localEndTime, &endTime, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
 #elif USE_MPI == 0
     localEndTime = clock();
     endTime = localEndTime;
-#endif // USE_MPI
+#endif
 
     map<string, double>::iterator timeFound = times.find(nameTime);
     map<string, double>::iterator localTimeFound = localTimes.find(nameTime);
@@ -1019,8 +1019,8 @@ double Profiler::StopTime(const string &nameTime, const bool &printTime)
     double endTime = 0.0, localEndTime = 0.0;
 
 #if USE_MPI == 1
-    localEndTime = MPI::Wtime();
-    MPI::COMM_WORLD.Allreduce(&localEndTime, &endTime, 1, MPI::DOUBLE, MPI::MAX);
+    localEndTime = MPI_Wtime();
+    MPI_Allreduce(&localEndTime, &endTime, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
 #elif USE_MPI == 0
     localEndTime = clock();
     endTime = localEndTime;
@@ -1182,8 +1182,8 @@ void Profiler::CheckMemory(const string &nameMemory, const bool &checkProcessesM
         return;
 
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Barrier();
-#endif // USE_MPI
+    MPI_Barrier(MPI_COMM_WORLD);
+#endif
 
     // Get information on Virtual and Physical RAM
     vector<unsigned long> totalMemory;
@@ -1208,9 +1208,9 @@ void Profiler::CheckMemory(const string &nameMemory, const bool &checkProcessesM
     int totalProcessesMemoryKilobytes = 0;
 
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Allreduce(&gigabytes[1], &totalProcessesMemoryGigabytes, 1, MPI::INT, MPI::SUM);
-    MPI::COMM_WORLD.Allreduce(&megabytes[1], &totalProcessesMemoryMegabytes, 1, MPI::INT, MPI::SUM);
-    MPI::COMM_WORLD.Allreduce(&kilobytes[1], &totalProcessesMemoryKilobytes, 1, MPI::INT, MPI::SUM);
+    MPI_Allreduce(&gigabytes[1], &totalProcessesMemoryGigabytes, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&megabytes[1], &totalProcessesMemoryMegabytes, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+    MPI_Allreduce(&kilobytes[1], &totalProcessesMemoryKilobytes, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 #elif USE_MPI == 0
     totalProcessesMemoryGigabytes = gigabytes[1];
     totalProcessesMemoryMegabytes = megabytes[1];
@@ -1240,8 +1240,8 @@ void Profiler::CheckMemory(const string &nameMemory, const bool &checkProcessesM
 #endif // LOGGING
 
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Barrier();
-#endif // USE_MPI
+    MPI_Barrier(MPI_COMM_WORLD);
+#endif
 
     // Get Information on PHYSICAL RAM
     if (MpiParallelEnvironment::Process().Rank() == 0)
@@ -1292,8 +1292,8 @@ void Profiler::CheckMemory(const string &nameMemory, const bool &checkProcessesM
                 << endl;
     }
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Barrier();
-#endif // USE_MPI
+    MPI_Barrier(MPI_COMM_WORLD);
+#endif
 
     if (!checkProcessesMemory)
         return;
@@ -1308,8 +1308,8 @@ void Profiler::CheckMemory(const string &nameMemory, const bool &checkProcessesM
 #endif
 
 #if USE_MPI == 1
-    MPI::COMM_WORLD.Barrier();
-#endif // USE_MPI
+    MPI_Barrier(MPI_COMM_WORLD);
+#endif
 }
 // ***************************************************************************
 } // namespace Gedim

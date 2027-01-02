@@ -28,7 +28,7 @@ class MpiProcess : public IMpiProcess
 
   public:
     MpiProcess(unsigned int rank, unsigned int numberProcesses, bool isActive);
-    virtual ~MpiProcess();
+    ~MpiProcess();
 
     unsigned int Rank() const
     {
@@ -43,7 +43,7 @@ class MpiProcess : public IMpiProcess
         return _isActive;
     }
 
-    virtual void Summary();
+    void Summary() const;
 };
 
 class MpiExtensions

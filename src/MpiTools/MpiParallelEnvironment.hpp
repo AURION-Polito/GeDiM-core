@@ -16,7 +16,7 @@
 #include "IMpiProcess.hpp"
 
 #if USE_MPI == 1
-#include "mpi.h"
+#include <mpi.h>
 #endif
 
 #include <memory>
@@ -42,7 +42,7 @@ class MpiParallelEnvironment
     template <typename ProcessType> static void Initialize(int argc, char **argv)
     {
 #if USE_MPI == 1
-        MPI::Init(argc, argv);
+      MPI_Init(&argc, &argv);
 #endif
 
         unsigned int rank = 0;
@@ -51,7 +51,7 @@ class MpiParallelEnvironment
 #if USE_MPI == 1
         MPI_Comm_rank(MPI_COMM_WORLD, (int *)&rank);
         MPI_Comm_size(MPI_COMM_WORLD, (int *)&numberProcesses);
-#endif // USE_MPI
+#endif
 
         _process.reset(new ProcessType(rank, numberProcesses, true));
     }
@@ -60,7 +60,7 @@ class MpiParallelEnvironment
     static void Finalize()
     {
 #if USE_MPI == 1
-        MPI::Finalize();
+        MPI_Finalize();
 #endif
     }
 };

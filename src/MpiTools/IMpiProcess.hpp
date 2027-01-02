@@ -31,7 +31,7 @@ class IMpiProcess
     virtual bool IsActive() const = 0;
 
     /// \brief Summary of the process
-    virtual void Summary() = 0;
+    virtual void Summary() const = 0;
 };
 } // namespace Gedim
 

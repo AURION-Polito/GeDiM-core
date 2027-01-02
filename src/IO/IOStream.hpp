@@ -14,11 +14,6 @@
 
 #include "Gedim_Macro.hpp"
 #include <unordered_set>
-
-#if USE_MPI == 1
-#include <mpi.h>
-#endif
-
 #include "IOUtilities.hpp"
 #include <cstdarg>
 #include <iostream>

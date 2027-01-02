@@ -180,7 +180,7 @@ class Profiler
         return stopTime - startTime;
 #elif USE_MPI == 0
         return (stopTime - startTime) / (double)CLOCKS_PER_SEC;
-#endif // USE_MPI
+#endif
     }
 
     /// \brief Get Total Physical Memory from file /proc/meminfo (KB)

@@ -26,7 +26,7 @@ MpiProcess::~MpiProcess()
 {
 }
 // ***************************************************************************
-void MpiProcess::Summary()
+void MpiProcess::Summary() const
 {
     std::string activeLabel = (_isActive ? "Active" : "Not Active");
 
